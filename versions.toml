@@ -71,7 +71,7 @@ ooda-remote = "v0.5.1"
 ooda-screenshot = "v0.2.0"
 ooda-software = "v0.15.0"
 ooda-studio = "v0.5.0"
-ooda-terminal = "v1.1.0"
+ooda-terminal = "v2.0.0"
 
 # @games — openOODA-games (9)
 ooda-arcade = "v0.2.2"
