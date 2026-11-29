@@ -41,9 +41,10 @@ XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 # fallback below is this script's own version at authoring time, kept in
 # sync by the bump bot (see bump-version.yml), so offline curl|bash shows
 # the right version. Display-only: downloads always use releases/latest.
-VERSION="$(cat "$(dirname "${BASH_SOURCE[0]:-$0}")/VERSION" 2>/dev/null || curl -sSL --max-time 3 "https://raw.githubusercontent.com/openOODA/install/master/VERSION" 2>/dev/null || echo "2.6.0")"
+VERSION="$(cat "$(dirname "${BASH_SOURCE[0]:-$0}")/VERSION" 2>/dev/null || curl -sSL --max-time 3 "https://raw.githubusercontent.com/openOODA/install/master/VERSION" 2>/dev/null || echo "2.7.0")"
 VERSION="$(printf '%s' "$VERSION" | tr -d '\r\n ' | head -c 20)"
 [[ -z "$VERSION" ]] && VERSION="?"
+OODA_STANDARD_VER="2.26.0"
 
 # --- arg parsing (curl | bash -s -- --help) ---------------------------------
 usage() {
@@ -1406,6 +1407,49 @@ install_file_from_source() {
   fi
 }
 
+stage_ui_fonts() {
+  local cache_dir="$OPENOODA_HOME/cache"
+  mkdir -p "$cache_dir" 2>/dev/null || return 0
+  if [[ ! -s "$cache_dir/ooda-ui-sans.ttf" ]]; then
+    local c
+    for c in \
+        "/usr/share/fonts/google-noto-vf/NotoSans[wght].ttf" \
+        "/usr/share/fonts/google-noto/NotoSans-Regular.ttf" \
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf" \
+        "/usr/share/fonts/inter/Inter-Regular.ttf" \
+        "/usr/share/fonts/adwaita-sans-fonts/AdwaitaSans-Regular.ttf" \
+        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Regular.ttf" \
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf" \
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf" \
+        "/usr/share/fonts/TTF/DejaVuSans.ttf"; do
+      if [[ -s "$c" ]]; then
+        cp -f "$c" "$cache_dir/ooda-ui-sans.ttf.tmp" 2>/dev/null \
+          && mv -f "$cache_dir/ooda-ui-sans.ttf.tmp" "$cache_dir/ooda-ui-sans.ttf" 2>/dev/null \
+          && ok "staged UI sans font ($c)" && break || rm -f "$cache_dir/ooda-ui-sans.ttf.tmp" 2>/dev/null || true
+      fi
+    done
+  fi
+  if [[ ! -s "$cache_dir/ooda-ui-mono.ttf" ]]; then
+    local m
+    for m in \
+        "/usr/share/fonts/google-noto-vf/NotoSansMono[wght].ttf" \
+        "/usr/share/fonts/google-noto/NotoSansMono-Regular.ttf" \
+        "/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf" \
+        "/usr/share/fonts/jetbrains-mono-fonts-all/JetBrainsMono-Regular.ttf" \
+        "/usr/share/fonts/adwaita-mono-fonts/AdwaitaMono-Regular.ttf" \
+        "/usr/share/fonts/liberation-mono-fonts/LiberationMono-Regular.ttf" \
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf" \
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf" \
+        "/usr/share/fonts/TTF/DejaVuSansMono.ttf"; do
+      if [[ -s "$m" ]]; then
+        cp -f "$m" "$cache_dir/ooda-ui-mono.ttf.tmp" 2>/dev/null \
+          && mv -f "$cache_dir/ooda-ui-mono.ttf.tmp" "$cache_dir/ooda-ui-mono.ttf" 2>/dev/null \
+          && ok "staged UI mono font ($m)" && break || rm -f "$cache_dir/ooda-ui-mono.ttf.tmp" 2>/dev/null || true
+      fi
+    done
+  fi
+}
+
 # --- shell rc ----------------------------------------------------------------
 
 # shell_init_bin: absolute path of an ooda that can generate shell env,
@@ -1933,23 +1977,42 @@ do_install() {
   fi
 
   # step 3: ooda-standard
+  local std_cur_ver=""
+  if [[ -f "$OODA_STANDARD_DIR/ooda.pkg" ]]; then
+    std_cur_ver="$(grep -m1 '^version=' "$OODA_STANDARD_DIR/ooda.pkg" 2>/dev/null | cut -d= -f2 | tr -d '\r\n ' || true)"
+  fi
   if [[ "$DRY_RUN" == "1" ]]; then
     step_status "[dry-run] skipping ooda-standard install"
     skip "[dry-run] skipping ooda-standard install"
   elif [[ "$FROM_SOURCE" == "1" ]]; then
     step_status "syncing ooda-standard from source"
     install_ooda_standard_from_source || return 1
-  elif [[ ! -f "$OODA_STANDARD_DIR/core/anchor.oo" && ! -f "$OODA_STANDARD_DIR/anchor.oo" && ! -f "$OODA_STANDARD_DIR/ANCHOR.oo" ]]; then
-    step_status "installing ooda-standard"
-    local wd; wd=$(mktemp -d 2>/dev/null || echo "/tmp/openooda-std-$$")
-    ( fetch_repo "https://github.com/openOODA-core/ooda-standard" "$OODA_STANDARD_DIR" "core/anchor.oo" "" "$wd" ) &
-    spinner $!
-    wait $! 2>/dev/null || true
-    local status; status=$(cat "$wd/status" 2>/dev/null || echo "fail")
-    rm -rf "$wd"
-    if [[ "$status" != "ok" ]]; then
-      err "ooda-standard install failed; check $OODA_STANDARD_DIR"
-      return 1
+  elif [[ (! -f "$OODA_STANDARD_DIR/core/anchor.oo" && ! -f "$OODA_STANDARD_DIR/anchor.oo" && ! -f "$OODA_STANDARD_DIR/ANCHOR.oo") || "$std_cur_ver" != "$OODA_STANDARD_VER" ]]; then
+    step_status "installing ooda-standard ($OODA_STANDARD_VER)"
+    if ! install_pkg_archive "ooda-standard"; then
+      local wd std_stg="$OODA_STANDARD_DIR.new.$$"
+      wd=$(mktemp -d 2>/dev/null || echo "/tmp/openooda-std-$$")
+      rm -rf "$std_stg" 2>/dev/null || true
+      ( fetch_repo "https://github.com/openOODA-core/ooda-standard" "$std_stg" "core/anchor.oo" "" "$wd" ) &
+      spinner $!
+      wait $! 2>/dev/null || true
+      local status; status=$(cat "$wd/status" 2>/dev/null || echo "fail")
+      rm -rf "$wd"
+      if [[ "$status" != "ok" || (! -f "$std_stg/core/anchor.oo" && ! -f "$std_stg/anchor.oo") ]]; then
+        rm -rf "$std_stg" 2>/dev/null || true
+        err "ooda-standard install failed; check $OODA_STANDARD_DIR"
+        return 1
+      fi
+      rm -rf "$OODA_STANDARD_DIR.bak.$$" 2>/dev/null || true
+      [[ -e "$OODA_STANDARD_DIR" ]] && mv -f "$OODA_STANDARD_DIR" "$OODA_STANDARD_DIR.bak.$$" 2>/dev/null || true
+      if mv -f "$std_stg" "$OODA_STANDARD_DIR" 2>/dev/null; then
+        rm -rf "$OODA_STANDARD_DIR.bak.$$" 2>/dev/null || true
+      else
+        [[ -e "$OODA_STANDARD_DIR.bak.$$" && ! -e "$OODA_STANDARD_DIR" ]] && mv -f "$OODA_STANDARD_DIR.bak.$$" "$OODA_STANDARD_DIR" 2>/dev/null || true
+        rm -rf "$std_stg" 2>/dev/null || true
+        err "ooda-standard swap failed; check $OODA_STANDARD_DIR"
+        return 1
+      fi
     fi
   fi
 
@@ -2051,6 +2114,12 @@ do_install() {
         warn "cap_table fetch failed; ooda-language/ooda-verify cap_table lookup needs network to populate cards/cap_table.oot"
       fi
     fi
+  fi
+
+  # step 3f: stage system TrueType UI fonts into cache (plain copies, zero symlinks)
+  if [[ "$DRY_RUN" != "1" ]]; then
+    step_status "staging UI fonts"
+    stage_ui_fonts
   fi
 
   # step 4: shell rc (eval lines via ooda shell-init, embedded fallback)
