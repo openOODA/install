@@ -13,13 +13,13 @@
 # @core — openOODA-core (11)
 ooda = "v2.18.5"
 ooda-bridge = "v0.7.3"
-ooda-compiler = "v0.35.2"
+ooda-compiler = "v0.36.0"
 ooda-interface = "v0.8.1"
 ooda-language = "v0.5.1"
 ooda-package = "v2.28.1"
-ooda-runtime = "v6.0.0"
+ooda-runtime = "v6.1.0"
 ooda-sign = "v0.4.0"
-ooda-standard = "v2.27.0"
+ooda-standard = "v2.28.0"
 ooda-verify = "v1.1.1"
 ooda-version = "v0.2.3"
 
