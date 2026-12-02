@@ -1,4 +1,4 @@
-# Canonical 66-package shipped version ledger for the openOODA ecosystem.
+# Canonical 68-package shipped version ledger for the openOODA ecosystem.
 #
 # All 66 canonical packages publish to the single release hub at
 # https://github.com/openOODA/install (releases/latest and tag hub, verified
@@ -11,7 +11,7 @@
 
 [packages]
 # @core — openOODA-core (11)
-ooda = "v2.19.0"
+ooda = "v2.19.1"
 ooda-bridge = "v0.7.3"
 ooda-compiler = "v0.38.0"
 ooda-interface = "v0.8.1"
@@ -23,7 +23,7 @@ ooda-standard = "v2.28.0"
 ooda-verify = "v1.1.1"
 ooda-version = "v0.2.3"
 
-# @system — openOODA-system (27)
+# @system — openOODA-system (29)
 ooda-archive = "v0.3.3"
 ooda-authority = "v0.7.1"
 ooda-boot = "v0.13.0"
@@ -37,7 +37,9 @@ ooda-database = "v0.4.4"
 ooda-drivers = "v0.20.1"
 ooda-filesystem = "v0.11.0"
 ooda-firewall = "v0.8.0"
+ooda-firmware = "v0.1.0"
 ooda-hardware = "v0.14.0"
+ooda-os = "v0.2.0"
 ooda-health = "v0.7.1"
 ooda-inference = "v0.10.2"
 ooda-kernel = "v0.23.0"
