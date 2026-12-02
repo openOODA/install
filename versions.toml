@@ -1,6 +1,6 @@
 # Canonical 68-package shipped version ledger for the openOODA ecosystem.
 #
-# All 66 canonical packages publish to the single release hub at
+# All 68 canonical packages publish to the single release hub at
 # https://github.com/openOODA/install (releases/latest and tag hub, verified
 # against the master SHA256SUMS manifest). Entries below record the shipped
 # release tag per package across @core (openOODA-core), @system (openOODA-system),
