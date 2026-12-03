@@ -34,7 +34,7 @@ its contract before any release advances.
    curl|bash offline fallback `|| echo "X.Y.Z"` inside `install.sh` must equal
    it (kept in sync by `bump-version.yml`). `--version` prints exactly
    `openOODA installer $(cat VERSION)`.
-5. **`versions.toml`** — canonical 66-package shipped version ledger (`ooda-<word> =
+5. **`versions.toml`** — canonical 68-package shipped version ledger (`ooda-<word> =
    "vX.Y.Z"`) across `@core`/`@system`/`@apps`/`@games`, read by `load_pins`; primary
    downloads resolve from the single `openOODA/install` `latest`/`hub` release
    (master `SHA256SUMS`), with loaded tags serving as per-repo fallback on
@@ -74,6 +74,6 @@ ooda-verify cycle . --json       # 8-hat quorum_mask=255
 - Link count == 1 everywhere (0 symlinks/hardlinks); `.ooda-cache/` is scratch.
 - Power-of-2 Shape Ladder holds on every `.oo` page (16..256 lines, <=8 fns,
   <=64 lines/fn, <=8 params, <=128 cols, <=4 depth, Academy headers, no tabs).
-- workflows are `workflow_dispatch`-only; the root carries exactly the 11
-  canonical entries (CI allowlist: AGENTS.md Makefile README.md VERSION
+- workflows are `workflow_dispatch`-only; the root carries exactly the 12
+  canonical entries (CI allowlist: AGENTS.md LICENSE Makefile README.md VERSION
   anchor.oo core install.sh pkg publish-hub.sh tests versions.toml).

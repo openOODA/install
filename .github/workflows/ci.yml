@@ -24,11 +24,11 @@ jobs:
       - name: canonical repo root
         run: |
           set -euo pipefail
-          want="AGENTS.md Makefile README.md VERSION anchor.oo core install.sh pkg publish-hub.sh tests versions.toml"
+          want="AGENTS.md LICENSE Makefile README.md VERSION anchor.oo core install.sh pkg publish-hub.sh tests versions.toml"
           have=$(find . -maxdepth 1 -mindepth 1 ! -name '.*' -printf '%f\n' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
           test "$have" = "$want" || { echo "ERR root drift: [$have] != [$want]"; exit 1; }
           test "$(ls -d pkg/*/ | wc -l)" -eq 4
-          echo "[tree OK] 11 canonical root entries; pkg/ carries apt dnf pacman winget"
+          echo "[tree OK] 12 canonical root entries; pkg/ carries apt dnf pacman winget"
 
   smoke:
     runs-on: ubuntu-latest
