@@ -14,4 +14,4 @@ fi
 if [[ "$need_build" == "1" ]]; then
   make -C "$DIR" -s publish-bin
 fi
-exec env OODA_NO_JAIL=1 "$BIN" "$@"
+exec env OODA_NO_JAIL=1 OO_INSTALL_SOURCE="$DIR" "$BIN" "$@"

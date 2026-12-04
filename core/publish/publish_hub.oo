@@ -8,6 +8,7 @@
 //   3. Upload assets when OO_DRY_RUN != 1 and clean temporary stage before returning.
 
 import "core/publish/anchor.oo";
+import "ooda-standard/fs/file/fs_grp/fs_invariants.oo";
 
 fn ph_env_or(env: &EnvCap, key: String, fallback: String) -> String {
     let r: Result[String, String] = env_get(env, key);
@@ -44,8 +45,38 @@ fn ph_stage_pkgs(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, root: St
     return Ok(list_len(pkgs));
 }
 
+fn ph_meta(fr: &FsReadCap, env: &EnvCap, args: List[String]) -> Int {
+    if list_len(args) == 1 && list_get(args, 0) == "--help" {
+        println("Usage: publish-hub.sh [PACKAGE|@GROUP ...]");
+        println("With no operands, publish @all. Set OO_DRY_RUN=1 to stage without uploading.");
+        return 0;
+    }
+    if list_len(args) == 1 && list_get(args, 0) == "--version" {
+        let src: String = ph_env_or(env, "OO_INSTALL_SOURCE", ".");
+        let ver: Result[String, String] = read_file(fr, src + "/VERSION");
+        if ver.is_err() || pub_trim(ver.val) == "" {
+            println("publish-hub: cannot read VERSION");
+            return 2;
+        }
+        println("openOODA hub publisher " + pub_trim(ver.val));
+        return 0;
+    }
+    let mut i: Int = 0;
+    while i < list_len(args) {
+        let arg: String = list_get(args, i);
+        if !oo_arg_ok(arg) || str_starts_with(arg, "-") || str_contains(arg, "/") || str_contains(arg, "\\") {
+            println("publish-hub: invalid package or group operand");
+            return 2;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
 pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     args: List[String]) -> Result[Int, String] {
+    let meta: Int = ph_meta(fs_r, env, args);
+    if meta >= 0 { return Ok(meta); }
     let hm: String = ph_env_or(env, "HOME", "/home/jeryd");
     let poly: String = ph_env_or(env, "OODA_POLYROOT", hm + "/openOODA-src");
     let root: String = ph_env_or(env, "OO_PROJECTS_ROOT", poly);
