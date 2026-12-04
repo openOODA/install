@@ -1,0 +1,102 @@
+// # Publish Target Artifact Oracle
+//
+// Logline: Parse per-package target declarations, map targets to canonical artifact names,
+//          enumerate repository binary candidates, and validate target-shaped hub assets.
+// Setup: Pure string logic plus FsReadCap for ooda.pkg lookups; zero network and zero ambient writes.
+// Beats:
+//   1. pub_targets_parse admits only unique openooda, linux, and windows targets.
+//   2. pub_pkg_targets reads ooda.pkg targets= and defaults absent metadata to linux.
+//   3. pub_target_asset/pub_target_cands bind each target to release and source binary names.
+//   4. pub_is_target_asset admits only canonical lowercase ooda package target assets/signatures.
+
+fn pt_field(src: String, key: String) -> String {
+    let ls: List[String] = str_split(src, "\n");
+    let mut i: Int = 0;
+    while i < list_len(ls) {
+        let ln: String = list_get(ls, i);
+        if str_starts_with(ln, key + "=") {
+            return str_slice(ln, chars_len(key) + 1, chars_len(ln));
+        }
+        i = i + 1;
+    }
+    return "";
+}
+
+pub fn pub_target_asset(pkg: String, tgt: String) -> String {
+    if tgt == "openooda" { return pkg + "-openooda-x86_64"; }
+    if tgt == "linux" { return pkg + "-linux-x86_64"; }
+    if tgt == "windows" { return pkg + "-windows-x86_64.exe"; }
+    return "";
+}
+
+pub fn pub_targets_parse(csv: String) -> Result[List[String], String] {
+    let mut out: List[String] = list_new();
+    if chars_len(str_trim(csv)) == 0 { return Err("empty targets"); }
+    let toks: List[String] = str_split(csv, ",");
+    let mut i: Int = 0;
+    while i < list_len(toks) {
+        let t: String = str_trim(list_get(toks, i));
+        if chars_len(t) == 0 { return Err("empty target"); }
+        if t != "openooda" && t != "linux" && t != "windows" { return Err("unknown target"); }
+        let mut j: Int = 0;
+        while j < list_len(out) {
+            if list_get(out, j) == t { return Err("duplicate target"); }
+            j = j + 1;
+        }
+        out = list_push(out, t);
+        i = i + 1;
+    }
+    return Ok(out);
+}
+
+pub fn pub_pkg_targets(fs_r: &FsReadCap, repo: String) -> List[String] {
+    let pp: String = repo + "/ooda.pkg";
+    if !path_exists(fs_r, pp) { return ["linux"]; }
+    let rr: Result[String, String] = read_file(fs_r, pp);
+    if rr.is_err() { return list_new(); }
+    let src: String = match rr { Ok(s) => s, Err(_) => "" };
+    let csv: String = str_trim(pt_field(src, "targets"));
+    if csv == "" && !str_contains("\n" + src, "\ntargets=") { return ["linux"]; }
+    let pr: Result[List[String], String] = pub_targets_parse(csv);
+    if pr.is_err() { return list_new(); }
+    return match pr { Ok(v) => v, Err(_) => list_new() };
+}
+
+pub fn pub_target_cands(pkg: String, tgt: String) -> List[String] {
+    if tgt == "openooda" { return [pkg + "-openooda-x86_64"]; }
+    if tgt == "windows" { return [pkg + "-windows-x86_64.exe", pkg + ".exe"]; }
+    if tgt != "linux" { return list_new(); }
+    if pkg == "ooda-compiler" { return ["ooda-compiler", "oodac"]; }
+    if pkg == "ooda-runtime" { return ["libooda-runtime.a"]; }
+    if pkg == "ooda-language" { return ["ooda-language", "ooda-lsp", "oolsp"]; }
+    if pkg == "ooda-bridge" { return ["ooda-bridge", "ooda-mcp", "oomcp"]; }
+    if pkg == "ooda-filesystem" {
+        return ["ooda-filesystem", "ooda-filesystem-linux-x86_64", "oofs", "oofs-linux-x86_64"];
+    }
+    if pkg == "ooda-hardware" {
+        return ["ooda-hardware", "ooda-hardware-linux-x86_64", "oohw", "oohw-linux-x86_64"];
+    }
+    return [pkg, pkg + "-linux-x86_64"];
+}
+
+pub fn pub_is_target_asset(name: String) -> Bool {
+    let mut base: String = name;
+    if str_ends_with(base, ".sig") { base = str_slice(base, 0, chars_len(base) - 4); }
+    let mut end: Int = 0;
+    if str_ends_with(base, "-openooda-x86_64") { end = chars_len(base) - 16; }
+    if str_ends_with(base, "-linux-x86_64") { end = chars_len(base) - 13; }
+    if str_ends_with(base, "-windows-x86_64.exe") { end = chars_len(base) - 19; }
+    if end == 0 { return false; }
+    if base == "ooda-openooda-x86_64" || base == "ooda-linux-x86_64" ||
+        base == "ooda-windows-x86_64.exe" { return true; }
+    if !str_starts_with(base, "ooda-") { return false; }
+    let stem: String = str_slice(base, 5, end);
+    if stem == "" { return false; }
+    let mut i: Int = 0;
+    while i < bytes_len(stem) {
+        let b: Int = byte_at(stem, i);
+        if b < 97 || b > 122 { return false; }
+        i = i + 1;
+    }
+    return true;
+}

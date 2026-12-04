@@ -7,6 +7,8 @@
 //   2. Copy <pkg>-linux-x86_64 plus all 15 libooda-runtime*.a archives cleanly in pure .oo.
 //   3. Pack deterministic .tar.gz and .iso bundles using first-party openOODA tools.
 
+import "core/publish/pub_targets.oo";
+
 fn ps_find_repo(fs_r: &FsReadCap, root: String, pkg: String) -> String {
     let orgs: List[String] = ["openOODA-core", "openOODA-system", "openOODA-apps", "openOODA-games"];
     let mut i: Int = 0;
@@ -18,22 +20,8 @@ fn ps_find_repo(fs_r: &FsReadCap, root: String, pkg: String) -> String {
     return "";
 }
 
-fn ps_cands(pkg: String) -> List[String] {
-    if pkg == "ooda-compiler" { return ["ooda-compiler", "oodac"]; }
-    if pkg == "ooda-runtime" { return ["libooda-runtime.a"]; }
-    if pkg == "ooda-language" { return ["ooda-language", "ooda-lsp", "oolsp"]; }
-    if pkg == "ooda-bridge" { return ["ooda-bridge", "ooda-mcp", "oomcp"]; }
-    if pkg == "ooda-filesystem" {
-        return ["ooda-filesystem", "ooda-filesystem-linux-x86_64", "oofs", "oofs-linux-x86_64"];
-    }
-    if pkg == "ooda-hardware" {
-        return ["ooda-hardware", "ooda-hardware-linux-x86_64", "oohw", "oohw-linux-x86_64"];
-    }
-    return [pkg, pkg + "-linux-x86_64"];
-}
-
-fn ps_locate_bin(fs_r: &FsReadCap, repo: String, pkg: String) -> String {
-    let cands: List[String] = ps_cands(pkg);
+fn ps_locate_bin(fs_r: &FsReadCap, repo: String, pkg: String, tgt: String) -> String {
+    let cands: List[String] = pub_target_cands(pkg, tgt);
     let dirs: List[String] = ["dist/", "bin/", "core/lib/", "scripts/lib/", ""];
     let mut i: Int = 0;
     while i < list_len(cands) {
@@ -114,6 +102,38 @@ pub fn pub_pack_tgz(fs_r: &FsReadCap, sys: &ProcessCap, home: String, dir: Strin
     return Ok(list_len(rels));
 }
 
+fn ps_stage_runtime(fs_r: &FsReadCap, fs_w: &FsWriteCap, repo: String, stage: String) -> Void {
+    let rdirs: List[String] = ["core/lib", "dist", "bin", "scripts/lib"];
+    let mut d_i: Int = 0;
+    while d_i < list_len(rdirs) {
+        let rd_p: String = repo + "/" + list_get(rdirs, d_i);
+        d_i = d_i + 1;
+        if !oo_fs_is_dir(fs_r, rd_p) { continue; }
+        let es: List[String] = oo_fs_read_dir(fs_r, rd_p);
+        let mut ei: Int = 0;
+        while ei < list_len(es) {
+            let fnm: String = list_get(es, ei);
+            ei = ei + 1;
+            let dst_a: String = stage + "/" + fnm;
+            if str_starts_with(fnm, "libooda-runtime-") && str_ends_with(fnm, ".a") && !path_exists(fs_r, dst_a) {
+                let _ca: Result[Int, String] = pub_copy_file(fs_r, fs_w, rd_p + "/" + fnm, dst_a);
+                println("  staged " + fnm + " <- " + rd_p + "/" + fnm);
+            }
+        }
+    }
+    let rt_cands: List[String] = [repo + "/dist/ooda-runtime", repo + "/bin/ooda-runtime"];
+    let mut ri: Int = 0;
+    while ri < list_len(rt_cands) {
+        let rp: String = list_get(rt_cands, ri);
+        ri = ri + 1;
+        if path_exists(fs_r, rp) {
+            let _cr: Result[Int, String] = pub_copy_file(fs_r, fs_w, rp, stage + "/ooda-runtime-linux-x86_64");
+            println("  staged ooda-runtime-linux-x86_64 <- " + rp);
+            break;
+        }
+    }
+}
+
 pub fn pub_stage_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, root: String, home: String,
     stage: String, pkg: String) -> Result[String, String] {
     let repo: String = ps_find_repo(fs_r, root, pkg);
@@ -125,44 +145,35 @@ pub fn pub_stage_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, root
         println("  staged ooda-standard-linux-x86_64.tar.gz <- " + repo);
         return Ok("ooda-standard-linux-x86_64.tar.gz");
     }
-    let bin_p: String = ps_locate_bin(fs_r, repo, pkg);
-    if bin_p == "" { return Err("no binary for " + pkg + " in " + repo); }
-    let asset: String = if pkg == "ooda-runtime" { "libooda-runtime.a" } else { pkg + "-linux-x86_64" };
-    let cp0: Result[Int, String] = pub_copy_file(fs_r, fs_w, bin_p, stage + "/" + asset);
-    if cp0.is_err() { return Err(match cp0 { Ok(_) => "", Err(e) => e }); }
-    println("  staged " + asset + " <- " + bin_p);
     if pkg == "ooda-runtime" {
-        let rdirs: List[String] = ["core/lib", "dist", "bin", "scripts/lib"];
-        let mut d_i: Int = 0;
-        while d_i < list_len(rdirs) {
-            let rd_p: String = repo + "/" + list_get(rdirs, d_i);
-            d_i = d_i + 1;
-            if !oo_fs_is_dir(fs_r, rd_p) { continue; }
-            let es: List[String] = oo_fs_read_dir(fs_r, rd_p);
-            let mut ei: Int = 0;
-            while ei < list_len(es) {
-                let fnm: String = list_get(es, ei);
-                ei = ei + 1;
-                let dst_a: String = stage + "/" + fnm;
-                if str_starts_with(fnm, "libooda-runtime-") && str_ends_with(fnm, ".a") && !path_exists(fs_r, dst_a) {
-                    let _ca: Result[Int, String] = pub_copy_file(fs_r, fs_w, rd_p + "/" + fnm, dst_a);
-                    println("  staged " + fnm + " <- " + rd_p + "/" + fnm);
-                }
-            }
-        }
-        let rt_cands: List[String] = [repo + "/dist/ooda-runtime", repo + "/bin/ooda-runtime"];
-        let mut ri: Int = 0;
-        while ri < list_len(rt_cands) {
-            let rp: String = list_get(rt_cands, ri);
-            ri = ri + 1;
-            if path_exists(fs_r, rp) {
-                let _cr: Result[Int, String] = pub_copy_file(fs_r, fs_w, rp, stage + "/ooda-runtime-linux-x86_64");
-                println("  staged ooda-runtime-linux-x86_64 <- " + rp);
-                break;
-            }
-        }
+        let rt_bin: String = ps_locate_bin(fs_r, repo, pkg, "linux");
+        if rt_bin == "" { return Err("no binary for " + pkg + " in " + repo); }
+        let rt_asset: String = "libooda-runtime.a";
+        let cpr: Result[Int, String] = pub_copy_file(fs_r, fs_w, rt_bin, stage + "/" + rt_asset);
+        if cpr.is_err() { return Err(match cpr { Ok(_) => "", Err(e) => e }); }
+        println("  staged " + rt_asset + " <- " + rt_bin);
+        ps_stage_runtime(fs_r, fs_w, repo, stage);
+        return Ok(rt_asset);
     }
-    return Ok(asset);
+    let ts: List[String] = pub_pkg_targets(fs_r, repo);
+    if list_len(ts) == 0 { return Err("invalid targets= in " + repo + "/ooda.pkg"); }
+    let mut staged_cnt: Int = 0;
+    let mut first_asset: String = "";
+    let mut ti: Int = 0;
+    while ti < list_len(ts) {
+        let t: String = list_get(ts, ti);
+        ti = ti + 1;
+        let asset: String = pub_target_asset(pkg, t);
+        let bin_p: String = ps_locate_bin(fs_r, repo, pkg, t);
+        if bin_p == "" || asset == "" { return Err("missing " + t + " target binary for " + pkg); }
+        let cp0: Result[Int, String] = pub_copy_file(fs_r, fs_w, bin_p, stage + "/" + asset);
+        if cp0.is_err() { return Err(match cp0 { Ok(_) => "", Err(e) => e }); }
+        println("  staged " + asset + " <- " + bin_p);
+        staged_cnt = staged_cnt + 1;
+        if first_asset == "" { first_asset = asset; }
+    }
+    if staged_cnt == 0 { return Err("no target binary for " + pkg + " in " + repo); }
+    return Ok(first_asset);
 }
 
 pub fn pub_stage_images(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, root: String, home: String,

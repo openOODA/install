@@ -64,6 +64,19 @@ fn t_publish(fs: &FsReadCap) -> Int {
         pub_is_retired_asset("ooda-emulator-linux-x86_64") &&
         !pub_is_retired_asset("ooda-compiler-linux-x86_64");
     p = t_expect(ret_ok, "pub_is_retired_asset flags retired and keeps canonical", p);
+    let ta_ok: Bool = pub_target_asset("ooda-files", "openooda") == "ooda-files-openooda-x86_64" &&
+        pub_target_asset("ooda-files", "linux") == "ooda-files-linux-x86_64" &&
+        pub_target_asset("ooda-files", "windows") == "ooda-files-windows-x86_64.exe";
+    p = t_expect(ta_ok, "pub_target_asset openooda linux windows", p);
+    let tc_ok: Bool = pub_is_canonical_asset("ooda-compiler-openooda-x86_64") &&
+        pub_is_canonical_asset("ooda-compiler-windows-x86_64.exe") &&
+        pub_is_canonical_asset("ooda-compiler-openooda-x86_64.sig") &&
+        pub_is_canonical_asset("ooda-compiler-windows-x86_64.exe.sig") &&
+        pub_is_canonical_asset("ooda-openooda-x86_64") &&
+        pub_is_canonical_asset("ooda-windows-x86_64.exe");
+    p = t_expect(tc_ok, "canonical target assets and signatures accepted", p);
+    let tr: Result[List[String], String] = pub_targets_parse("openooda,linux,windows");
+    p = t_expect(tr.is_ok() && list_len(tr.val) == 3, "three-target csv accepted", p);
     let phr: Result[String, String] = oo_read_file(fs, "publish-hub.sh");
     let psh: String = match phr { Ok(s) => s, Err(_) => "" };
     p = t_expect(phr.is_ok() && str_contains(psh, "publish-bin") &&
@@ -74,10 +87,10 @@ fn t_publish(fs: &FsReadCap) -> Int {
 
 pub fn main(fs: &FsReadCap, _args: List[String]) -> Result[Int, String] {
     let p: Int = t_install(fs) + t_publish(fs);
-    if p == 14 {
-        println("PASS: functional suite (14/14 assertions)");
+    if p == 17 {
+        println("PASS: functional suite (17/17 assertions)");
         return Ok(0);
     }
-    println("FAIL: functional suite (" + p.to_string() + "/14 assertions)");
+    println("FAIL: functional suite (" + p.to_string() + "/17 assertions)");
     return Ok(2);
 }

@@ -69,15 +69,23 @@ fn t_refuse_pub() -> Int {
         !pub_is_canonical_asset("ooda-compiler-linux-x86_64.sha256") &&
         !pub_is_canonical_asset("ooda-bad_name-linux-x86_64");
     p = t_expect(bad_asset, "non-canonical hub assets refused", p);
+    let bad_targets: Bool = pub_targets_parse("darwin").is_err() &&
+        pub_targets_parse("linux,linux").is_err() && pub_targets_parse("").is_err();
+    p = t_expect(bad_targets, "unknown duplicate empty targets refused", p);
+    let bad_tassets: Bool = !pub_is_canonical_asset("ooda-compiler-bsd-x86_64") &&
+        !pub_is_canonical_asset("ooda-lsp-openooda-x86_64") &&
+        !pub_is_canonical_asset("ooda-compiler-windows-x86_64.exe.sha256") &&
+        !pub_is_canonical_asset("ooda-edit-windows-x86_64.exe.sig");
+    p = t_expect(bad_tassets, "unauthorized target assets and sidecars refused", p);
     return p;
 }
 
 pub fn main(fs: &FsReadCap, _args: List[String]) -> Result[Int, String] {
     let p: Int = t_refuse(fs) + t_refuse_pub();
-    if p == 15 {
-        println("PASS: refusal suite (15/15 assertions)");
+    if p == 17 {
+        println("PASS: refusal suite (17/17 assertions)");
         return Ok(0);
     }
-    println("FAIL: refusal suite (" + p.to_string() + "/15 assertions)");
+    println("FAIL: refusal suite (" + p.to_string() + "/17 assertions)");
     return Ok(2);
 }

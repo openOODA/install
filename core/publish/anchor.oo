@@ -4,11 +4,13 @@
 // Setup: Comment-plus-import facade holding >= 16 lines so core/publish stays conformant.
 // Beats:
 //   1. core/publish/pub_groups.oo parses groups.oot and expands @group selections cleanly.
-//   2. core/publish/pub_stage.oo locates built binaries/archives and stages release bundles.
-//   3. core/publish/pub_sums.oo computes sorted SHA256SUMS and merges live hub manifests.
-//   4. core/publish/pub_release.oo ensures single hub release, prunes stale assets, and uploads.
+//   2. core/publish/pub_targets.oo maps targets= rows to canonical per-target artifact names.
+//   3. core/publish/pub_stage.oo locates built binaries/archives and stages release bundles.
+//   4. core/publish/pub_sums.oo computes signed sorted SHA256SUMS and merges live hub manifests.
+//   5. core/publish/pub_release.oo ensures single hub release, prunes stale assets, and uploads.
 
 import "core/publish/pub_groups.oo";
+import "core/publish/pub_targets.oo";
 import "core/publish/pub_stage.oo";
 import "core/publish/pub_sums.oo";
 import "core/publish/pub_release.oo";

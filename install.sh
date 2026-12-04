@@ -535,13 +535,23 @@ asset_stem() {
   echo "${ASSETS[$1]:-${BINARIES[$1]}}"
 }
 
-# Candidate asset basenames. The hub publishes <pkg>-linux-x86_64 per
+# OS-aware target artifact basename: <pkg>-<os>-<arch>, with Windows using
+# the canonical <pkg>-windows-<arch>.exe spelling.
+target_asset_name() {
+  if [[ "$OS" == "windows" ]]; then
+    printf '%s-windows-%s.exe\n' "$1" "$ARCH"
+  else
+    printf '%s-%s-%s\n' "$1" "$OS" "$ARCH"
+  fi
+}
+
+# Candidate asset basenames. The hub publishes <pkg>-<target>-x86_64 per
 # binary; ooda-runtime ships the bare libooda-runtime.a archive name.
 asset_names() {
   local key="$1" stem bin
   stem="$(asset_stem "$key")"
   bin="${BINARIES[$key]}"
-  printf '%s\n%s\n%s\n' "${stem}-${OS}-${ARCH}" "$bin" "$stem" | awk '!seen[$0]++'
+  printf '%s\n%s\n%s\n' "$(target_asset_name "$stem")" "$bin" "$stem" | awk '!seen[$0]++'
 }
 
 # Try the single openOODA/install hub release (latest/hub, verified against
@@ -1065,7 +1075,7 @@ pkg_asset_name() {
   if [[ -n "${PKG_ASSET[$name]:-}" ]]; then
     printf '%s\n' "${PKG_ASSET[$name]}"
   else
-    printf '%s-linux-x86_64\n' "$name"
+    target_asset_name "$name"
   fi
 }
 
@@ -1098,6 +1108,7 @@ install_pkg() {
   fi
   asset="$(pkg_asset_name "$name")"
   dest="$BIN_DIR/$name"
+  [[ "$OS" == "windows" ]] && dest="$BIN_DIR/${name}.exe"
   printf '  %s%s%s (pool)\n' "$BOLD" "$name" "$RESET"
   if [[ "$DRY_RUN" == "1" ]]; then
     ok "[dry-run] would install $asset from the openOODA/install release"
@@ -2230,8 +2241,20 @@ fi
 
 START=$(date +%s)
 
-OS="$(uname -s)"; case "$OS" in Linux) OS=linux ;; Darwin) OS=darwin ;;
-  *) err "unsupported OS: $OS (need linux or darwin)"; exit 1 ;; esac
+if [[ -n "${OODA_OS:-}" ]]; then
+  OS="$OODA_OS"
+elif [[ "${OPENOODA_NATIVE_OS:-0}" == "1" || -f /system/boot/bless.cfg ]]; then
+  OS=openooda
+else
+  OS="$(uname -s)"
+fi
+case "$OS" in
+  openooda|openOODA|ooda-os) OS=openooda ;;
+  Linux|linux) OS=linux ;;
+  Darwin|darwin) OS=darwin ;;
+  MINGW*|MSYS*|CYGWIN*|Windows_NT|windows) OS=windows ;;
+  *) err "unsupported OS: $OS (need openooda, linux, windows, or darwin)"; exit 1 ;;
+esac
 ARCH="$(uname -m)"; case "$ARCH" in x86_64|amd64) ARCH=x86_64 ;;
   aarch64|arm64) ARCH=arm64 ;;
   *) err "unsupported arch: $ARCH (need x86_64 or arm64)"; exit 1 ;; esac

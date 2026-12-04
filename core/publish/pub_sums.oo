@@ -8,6 +8,8 @@
 //   3. Merge fresh staged hashes with still-live canonical hub entries and update catalog/SHA256SUMS.
 
 import "ooda-standard/sec/hash/sha256.oo";
+import "ooda-standard/sec/mac/hmac.oo";
+import "core/publish/pub_targets.oo";
 
 pub fn pub_is_archived_asset(name: String) -> Bool {
     let pfxs: List[String] = ["ooda-binary-", "ooda-build-", "ooda-format-",
@@ -23,27 +25,19 @@ pub fn pub_is_archived_asset(name: String) -> Bool {
 }
 
 pub fn pub_is_canonical_asset(name: String) -> Bool {
-    if pub_is_archived_asset(name) { return false; }
-    if name == "SHA256SUMS" || name == "SHA256SUMS.sig" || name == "cap_table.oot" ||
-        name == "libooda-runtime.a" || name == "ooda-standard-linux-x86_64.tar.gz" ||
-        name == "openooda-codex-linux-x86_64.tar.gz" || name == "ooda-os-x86_64.iso" ||
-        name == "ooda-buildbox-x86_64.tar.gz" || name == "ooda-linux-x86_64" ||
-        name == "openooda-linux-x86_64" { return true; }
-    if str_starts_with(name, "libooda-runtime-") && str_ends_with(name, ".a") { return true; }
-    if str_starts_with(name, "ooda-lsp-") || str_starts_with(name, "ooda-mcp-") ||
-        str_starts_with(name, "ooda-edit-") || str_starts_with(name, "ooda-canvas-") ||
-        str_starts_with(name, "ooda-store-") || str_starts_with(name, "ooda-audio-") ||
-        str_starts_with(name, "ooda-player-") { return false; }
-    if !str_starts_with(name, "ooda-") || !str_ends_with(name, "-linux-x86_64") { return false; }
-    let stem: String = str_slice(name, 5, chars_len(name) - 13);
-    if stem == "" { return false; }
-    let mut i: Int = 0;
-    while i < bytes_len(stem) {
-        let b: Int = byte_at(stem, i);
-        if b < 97 || b > 122 { return false; }
-        i = i + 1;
-    }
-    return true;
+    let mut base: String = name;
+    if str_ends_with(base, ".sig") { base = str_slice(base, 0, chars_len(base) - 4); }
+    if pub_is_archived_asset(str_slice(base, 0, chars_len(base))) { return false; }
+    if str_starts_with(base, "ooda-lsp-") || str_starts_with(base, "ooda-mcp-") ||
+        str_starts_with(base, "ooda-edit-") || str_starts_with(base, "ooda-canvas-") ||
+        str_starts_with(base, "ooda-store-") || str_starts_with(base, "ooda-audio-") ||
+        str_starts_with(base, "ooda-player-") { return false; }
+    if base == "SHA256SUMS" || base == "cap_table.oot" || base == "libooda-runtime.a" ||
+        base == "ooda-standard-linux-x86_64.tar.gz" || base == "openooda-codex-linux-x86_64.tar.gz" ||
+        base == "ooda-os-x86_64.iso" || base == "ooda-buildbox-x86_64.tar.gz" ||
+        base == "openooda-linux-x86_64" { return true; }
+    if str_starts_with(base, "libooda-runtime-") && str_ends_with(base, ".a") { return true; }
+    return pub_is_target_asset(base);
 }
 
 pub fn pub_str_lt(a: String, b: String) -> Bool {
@@ -138,6 +132,23 @@ fn ps_merge_lines(fresh: List[String], prev: String, live: String) -> String {
     return out;
 }
 
+fn ps_sign_asset(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
+    stage: String, nm: String, body: String) -> Result[Void, String] {
+    let mkey: String = match env_get(env, "OO_MINISIGN_KEY") { Ok(s) => s, Err(_) => "" };
+    if mkey != "" {
+        if !path_exists(fs_r, mkey) { return Err("missing OO_MINISIGN_KEY"); }
+        let mav: List[String] = ["-C", stage, "minisign", "-S", "-s", mkey, "-m", nm,
+            "-x", nm + ".sig"];
+        let ms: Result[Int, String] = sys_exec_wait(sys, "env", mav);
+        if ms.is_err() || ms.val != 0 || !path_exists(fs_r, stage + "/" + nm + ".sig") {
+            return Err("failed signing " + nm);
+        }
+        return Ok(());
+    }
+    let sig: String = hmac_sha256("ooda-local-pm", body) + "\n";
+    return write_file(fs_w, stage + "/" + nm + ".sig", sig);
+}
+
 pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     stage: String, catalog: String, tag: String, dry_run: Bool) -> Result[Int, String] {
     let repo: String = "openOODA/install";
@@ -147,7 +158,8 @@ pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: 
     while i < list_len(raw_files) {
         let nm: String = list_get(raw_files, i);
         if nm != "." && nm != "" && !str_starts_with(nm, "SHA256SUMS") &&
-            !str_starts_with(nm, ".") && !oo_fs_is_dir(fs_r, stage + "/" + nm) {
+            !str_starts_with(nm, ".") && !str_ends_with(nm, ".sig") &&
+            !oo_fs_is_dir(fs_r, stage + "/" + nm) {
             names = list_push(names, nm);
         }
         i = i + 1;
@@ -159,7 +171,11 @@ pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: 
     while i < list_len(names) {
         let nm: String = list_get(names, i);
         let rd: Result[String, String] = read_file(fs_r, stage + "/" + nm);
-        if rd.is_ok() { fresh = list_push(fresh, sha256_hex(rd.val) + "  " + nm); }
+        if rd.is_err() || bytes_len(rd.val) == 0 { return Err("cannot hash " + nm); }
+        let sha: String = sha256_hex(rd.val);
+        fresh = list_push(fresh, sha + "  " + nm);
+        let sr: Result[Void, String] = ps_sign_asset(fs_r, fs_w, sys, env, stage, nm, nm + "|" + sha);
+        if sr.is_err() { return Err(match sr { Ok(_) => "", Err(e) => e }); }
         i = i + 1;
     }
     let mut merged: String = "";
@@ -184,14 +200,10 @@ pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: 
         }
     }
     if write_file(fs_w, stage + "/SHA256SUMS", merged).is_err() { return Err("failed writing SHA256SUMS"); }
+    let ss: Result[Void, String] = ps_sign_asset(fs_r, fs_w, sys, env, stage, "SHA256SUMS", merged);
+    if ss.is_err() { return Err(match ss { Ok(_) => "", Err(e) => e }); }
     if !dry_run {
         let _cp: Result[Void, String] = write_file(fs_w, catalog + "/SHA256SUMS", merged);
-    }
-    let mkey: String = match env_get(env, "OO_MINISIGN_KEY") { Ok(s) => s, Err(_) => "" };
-    if mkey != "" && path_exists(fs_r, mkey) {
-        let mav: List[String] = ["-C", stage, "minisign", "-S", "-s", mkey, "-m", "SHA256SUMS",
-            "-x", "SHA256SUMS.sig"];
-        let _ms: Result[Int, String] = sys_exec_wait(sys, "env", mav);
     }
     return Ok(list_len(str_split(merged, "\n")) - 1);
 }

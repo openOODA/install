@@ -1,10 +1,10 @@
 // # Publish Hub CLI Entrypoint
 //
-// Logline: Pure-.oo hub release publisher orchestrating group expansion, staging, sums, and uploads.
+// Logline: Pure-.oo hub release publisher orchestrating groups, per-target staging, signed sums, uploads.
 // Setup: Replaces publish-hub.sh business logic under FsReadCap/FsWriteCap/ProcessCap/EnvCap.
 // Beats:
 //   1. Resolve root/home/release/dry-run environment variables with safe defaults.
-//   2. Stage selected packages, images, and merged master SHA256SUMS in an isolated tmp dir.
+//   2. Stage selected per-target packages, images, signed SHA256SUMS, and .sig sidecars.
 //   3. Upload assets when OO_DRY_RUN != 1 and clean temporary stage before returning.
 
 import "core/publish/anchor.oo";
@@ -81,7 +81,7 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     }
     println("  ✓ staged " + stg_r.val.to_string() + " package(s), sums entries=" + sm_r.val.to_string());
     if dry {
-        println("  [dry-run] would ensure single release, prune legacy assets, and upload staged payloads");
+        println("  [dry-run] would ensure single release, prune legacy assets, and upload signed payloads");
         ph_cleanup(sys, stage);
         return Ok(0);
     }
