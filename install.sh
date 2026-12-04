@@ -69,8 +69,8 @@ Options:
                       Needs an installed ooda-compiler as bootstrap;
                       ooda-compiler itself is kept (the compiler cannot
                       self-rebuild: unique_fns).
-  --pkg NAME          install one binary-pool package (<name>-linux-x86_64
-                      from the openOODA/install release, SHA256SUMS-verified)
+  --pkg NAME          install one binary-pool package for the current target
+                      (ooda-os requires minisign)
   --group @GROUP      install a Fedora-style group profile from
                       catalog/groups.oot across openOODA-core, openOODA-system,
                       openOODA-apps, and openOODA-games (@core @system @apps
@@ -1086,10 +1086,60 @@ pkg_kind() { printf '%s\n' "${PKG_KIND[$1]:-binary}"; }
 # the post-install path-resolution assertion has nothing to check for it.
 pkg_is_archive() { [[ "${PKG_KIND[$1]:-binary}" == "archive" ]]; }
 
+ooda_os_pool_asset() {
+  case "$1/$2" in
+    linux/x86_64) printf '%s\n' ooda-os-linux-x86_64 ;;
+    openooda/x86_64) printf '%s\n' ooda-os-openooda-x86_64 ;;
+    *) return 1 ;;
+  esac
+}
+
+verify_ooda_os_pool_asset() {
+  local dir="$1" asset="$2" key="$3" expected actual
+  [[ "$asset" == ooda-os-linux-x86_64 || "$asset" == ooda-os-openooda-x86_64 ]] || return 1
+  [[ -s "$dir/$asset" && -s "$dir/$asset.minisig" && -s "$dir/ooda-os.SHA256SUMS" &&
+     -s "$dir/ooda-os.SHA256SUMS.minisig" ]] || return 1
+  minisign -Vm "$dir/ooda-os.SHA256SUMS" -x "$dir/ooda-os.SHA256SUMS.minisig" -P "$key" -q || return 1
+  expected=$(LC_ALL=C awk -v asset="$asset" '
+    $2 == asset || $2 == "*" asset {
+      count++
+      if (length($1) == 64 && $1 !~ /[^0-9a-f]/ && $0 == $1 "  " asset) digest = $1
+    }
+    END { if (count != 1 || digest == "") exit 1; print digest }
+  ' "$dir/ooda-os.SHA256SUMS") || return 1
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual=$(sha256sum "$dir/$asset") || return 1
+  else
+    actual=$(shasum -a 256 "$dir/$asset") || return 1
+  fi
+  [[ "${actual%% *}" == "$expected" ]] || return 1
+  minisign -Vm "$dir/$asset" -x "$dir/$asset.minisig" -P "$key" -q
+}
+
+stage_ooda_os_pool_asset() (
+  local asset="$1" dest="$2" stage name
+  local base='https://github.com/openOODA/install/releases/download/hub'
+  local key='RWSVNgkZZqF/J69AVhWiL6wkIrR/rGIMbfhG/x3uFVT0GJatxu0toyO+'
+  command -v minisign >/dev/null 2>&1 || { err 'pkg ooda-os: minisign is required'; return 1; }
+  stage=$(mktemp -d "${dest%/*}/.ooda-os.XXXXXXXX") || return 1
+  trap 'rm -f -- "$stage/$asset" "$stage/$asset.minisig" \
+    "$stage/ooda-os.SHA256SUMS" "$stage/ooda-os.SHA256SUMS.minisig"; \
+    rmdir -- "$stage"' EXIT
+  for name in ooda-os.SHA256SUMS ooda-os.SHA256SUMS.minisig "$asset" "$asset.minisig"; do
+    curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 300 \
+      -o "$stage/$name" "$base/$name" || { err "pkg ooda-os: cannot download $name"; return 1; }
+  done
+  verify_ooda_os_pool_asset "$stage" "$asset" "$key" || {
+    err 'pkg ooda-os: SHA-256 or signature verification failed; refuse unsigned install'
+    return 1
+  }
+  chmod +x "$stage/$asset" && mv -fT -- "$stage/$asset" "$dest"
+)
+
 # install_pkg: one binary-pool package — <name>-linux-x86_64 from the hub
 # release, verified against the master SHA256SUMS before it lands in
-# $BIN_DIR. Refuses closed on bad names, missing sums entries, and any
-# digest mismatch.
+# $BIN_DIR. ooda-os instead uses its dedicated signed target pool. Refuses
+# closed on bad names, missing sums entries, and any digest mismatch.
 install_pkg() {
   local name="$1" asset dest url expected actual
   if [[ ! "$name" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]; then
@@ -1106,13 +1156,25 @@ install_pkg() {
     install_pkg_archive "$name" || return 1
     return 0
   fi
-  asset="$(pkg_asset_name "$name")"
+  if [[ "$name" == 'ooda-os' ]]; then
+    asset=$(ooda_os_pool_asset "$OS" "$ARCH") || {
+      err 'pkg ooda-os: unsupported target'
+      return 1
+    }
+  else
+    asset=$(pkg_asset_name "$name")
+  fi
   dest="$BIN_DIR/$name"
   [[ "$OS" == "windows" ]] && dest="$BIN_DIR/${name}.exe"
   printf '  %s%s%s (pool)\n' "$BOLD" "$name" "$RESET"
   if [[ "$DRY_RUN" == "1" ]]; then
     ok "[dry-run] would install $asset from the openOODA/install release"
     INSTALLED+=("$name")
+    return 0
+  fi
+  if [[ "$name" == 'ooda-os' ]]; then
+    stage_ooda_os_pool_asset "$asset" "$dest" || return 1
+    note_installed "$name" "$dest" 'from hub (SHA-256 and minisign verified)'
     return 0
   fi
   sums_ensure || { err "pkg $name: cannot fetch master SHA256SUMS; refuse unsigned install"; return 1; }
