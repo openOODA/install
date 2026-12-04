@@ -26,7 +26,7 @@ ooda-version = "v0.3.0"
 # @system — openOODA-system (29)
 ooda-archive = "v0.3.3"
 ooda-authority = "v0.7.1"
-ooda-boot = "v0.13.0"
+ooda-boot = "v0.15.0"
 ooda-bus = "v0.16.1"
 ooda-compositor = "v1.0.3"
 ooda-connect = "v0.10.1"
