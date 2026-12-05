@@ -371,13 +371,13 @@ jobs:
           # here where the shell expands them.
           BOOTSTRAP="$HOME/.openooda/bootstrap"
           WORK_ROOT="$HOME/.openooda/build-work"
-          OUT_ROOT="$HOME/.openooda/hub-out"
+          export OUT_ROOT="$HOME/.openooda/hub-out"
           cd catalog
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/openOODA/catalog.git"
           python3 - <<'PY'
-          import base64, json, os, urllib.request
+          import base64, glob, hashlib, hmac, json, os, urllib.request
 
           TOKEN = os.environ["GH_TOKEN"]
 
@@ -457,6 +457,58 @@ jobs:
           with open('COMMIT_LEDGER', 'w') as f:
               json.dump(merged, f, indent=2, sort_keys=True)
               f.write('\n')
+          sums = {}
+          for path in ("SHA256SUMS", os.path.join(os.environ["OUT_ROOT"], "SHA256SUMS")):
+              if os.path.exists(path):
+                  for ln in open(path).read().splitlines():
+                      p = ln.split()
+                      if len(p) == 2:
+                          sums[p[1]] = p[0]
+          with open("SHA256SUMS", "w") as f:
+              for asset in sorted(sums):
+                  f.write("%s  %s\n" % (sums[asset], asset))
+          ver_of = {}
+          for row in rows:
+              rf = row.split("|")
+              if len(rf) in (5, 6):
+                  ver_of[rf[0]] = rf[1]
+          def tgt_asset(name, t):
+              if t == "openooda": return name + "-openooda-x86_64"
+              if t == "linux": return name + "-linux-x86_64"
+              if t == "windows": return name + "-windows-x86_64.exe"
+              return ""
+          for mp in sorted(glob.glob("layers/*/*/manifest")):
+              lines = open(mp).read().splitlines()
+              kv = {}
+              for ln in lines:
+                  if "=" in ln:
+                      k, v = ln.split("=", 1)
+                      kv[k] = v
+              name = kv.get("name", "")
+              tcsv = kv.get("targets", "").strip()
+              ver = ver_of.get(name, kv.get("version", ""))
+              if not name or not tcsv or not ver:
+                  continue
+              new_sha = {}
+              new_sig = {}
+              for t in [x.strip() for x in tcsv.split(",") if x.strip()]:
+                  asset = tgt_asset(name, t)
+                  tsha = sums.get(asset, kv.get("sha256." + t, ""))
+                  if asset and tsha:
+                      new_sha["sha256." + t] = tsha
+                      msg = ("%s|%s|%s|%s" % (name, ver, asset, tsha)).encode()
+                      new_sig["sig." + t] = hmac.new(b"ooda-local-pm", msg, hashlib.sha256).hexdigest()
+              out_lines = []
+              for ln in lines:
+                  k = ln.split("=", 1)[0] if "=" in ln else ""
+                  if k in new_sha:
+                      out_lines.append("%s=%s" % (k, new_sha[k]))
+                  elif k in new_sig:
+                      out_lines.append("%s=%s" % (k, new_sig[k]))
+                  else:
+                      out_lines.append(ln)
+              with open(mp, "w") as f:
+                  f.write("\n".join(out_lines) + "\n")
           print("index reconciled: %d rows" % len(rows))
           PY
           # The index now names the versions this run built, so the layer
@@ -464,7 +516,6 @@ jobs:
           # those rows rather than left to describe an older release.
           OODA_COMPILER="$HOME/.openooda/bin/ooda-compiler" OODA_RUNTIME_ROOT="$HOME/.openooda/bin" \
             OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" make sync
-          cp "$OUT_ROOT/SHA256SUMS" SHA256SUMS
           git add -A
           if git diff --cached --quiet; then echo "catalog unchanged"; else
             git commit -m "chore(catalog): sync-hub index, descriptors, ledger + sums [skip ci]"
