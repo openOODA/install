@@ -429,7 +429,7 @@ jobs:
           rows = []
           for line in open('index').read().splitlines():
               f = line.split("|")
-              if len(f) != 5:
+              if len(f) not in (5, 6):
                   continue
               name = f[0]
               b = built.get(name, {})
@@ -449,7 +449,7 @@ jobs:
                       if "caps" in d: caps = d["caps"]
                       if "deps" in d: deps = d["deps"]
               if ver:
-                  rows.append("%s|%s|%s|%s|%s" % (name, ver, caps, deps, f[4]))
+                  rows.append("|".join([name, ver, caps, deps, f[4]] + f[5:]))
               else:
                   rows.append(line)
           with open('index', 'w') as f:
