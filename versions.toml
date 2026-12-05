@@ -51,7 +51,7 @@ ooda-settings = "v1.1.2"
 ooda-shell = "v3.4.2"
 ooda-start = "v0.17.0"
 ooda-theme = "v1.2.2"
-ooda-vault = "v0.7.0"
+ooda-vault = "v0.8.0"
 ooda-web = "v0.8.3"
 
 # @apps — openOODA-apps (19)
