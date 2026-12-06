@@ -152,14 +152,14 @@ fn ps_sign_asset(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &En
 pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     stage: String, catalog: String, tag: String, dry_run: Bool) -> Result[Int, String] {
     let repo: String = "openOODA/install";
-    let raw_files: List[String] = oo_fs_read_dir(fs_r, stage);
+    let raw_files: List[String] = ooda_fs_read_dir(fs_r, stage);
     let mut names: List[String] = list_new();
     let mut i: Int = 0;
     while i < list_len(raw_files) {
         let nm: String = list_get(raw_files, i);
         if nm != "." && nm != "" && !str_starts_with(nm, "SHA256SUMS") &&
             !str_starts_with(nm, ".") && !str_ends_with(nm, ".sig") &&
-            !oo_fs_is_dir(fs_r, stage + "/" + nm) {
+            !ooda_fs_is_dir(fs_r, stage + "/" + nm) {
             names = list_push(names, nm);
         }
         i = i + 1;

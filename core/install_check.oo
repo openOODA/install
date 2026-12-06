@@ -42,8 +42,8 @@ pub fn ins_ver_ok(ver: String) -> Bool {
 }
 
 pub fn ins_dir_nonempty(fs: &FsReadCap, dir: String) -> Bool {
-    if !oo_fs_is_dir(fs, dir) { return false; }
-    let ents: List[String] = oo_fs_read_dir(fs, dir);
+    if !ooda_fs_is_dir(fs, dir) { return false; }
+    let ents: List[String] = ooda_fs_read_dir(fs, dir);
     let mut n: Int = 0;
     let mut i: Int = 0;
     while i < list_len(ents) {
@@ -60,13 +60,13 @@ pub fn ins_pkg_ok(fs: &FsReadCap) -> Bool {
 }
 
 pub fn ins_repo_ok(fs: &FsReadCap) -> Bool {
-    let vr: Result[String, String] = oo_read_file(fs, "VERSION");
+    let vr: Result[String, String] = ooda_read_file(fs, "VERSION");
     if vr.is_err() { return false; }
     let ver: String = match vr { Ok(s) => s, Err(_) => "" };
     if !ins_ver_ok(ver) { return false; }
     if !ins_pkg_ok(fs) { return false; }
-    if !oo_path_exists(fs, "versions.toml") { return false; }
-    let sr: Result[String, String] = oo_read_file(fs, "install.sh");
+    if !ooda_path_exists(fs, "versions.toml") { return false; }
+    let sr: Result[String, String] = ooda_read_file(fs, "install.sh");
     if sr.is_err() { return false; }
     let src: String = match sr { Ok(s) => s, Err(_) => "" };
     return ins_script_ok(src, ver);

@@ -13,7 +13,7 @@ pub fn pub_is_retired_asset(name: String) -> Bool {
     if pub_is_archived_asset(name) { return true; }
     let pfxs: List[String] = ["ooagent-", "ooquota-", "ootui-", "oocli-", "oocap-", "oodac-",
         "oodar-", "oopm-", "oolsp-", "oomcp-", "oohat-", "oostd-", "oofs-", "oohw-", "ooperm-",
-        "ooboot-", "ookernel-", "ooinit-", "oosh-", "oocontainer-", "ooflash-", "opm-",
+        "ooboot-", "ookernel-", "ooinit-", "ooda-shell-", "oocontainer-", "ooflash-", "opm-",
         "ooda-lsp-", "ooda-mcp-", "ooda-edit-", "ooda-canvas-",
         "ooda-store-", "ooda-audio-", "ooda-player-"];
     let mut i: Int = 0;
@@ -78,13 +78,13 @@ pub fn pub_prune_assets(sys: &ProcessCap, repo: String, tag: String) -> Result[I
 
 pub fn pub_upload_all(fs_r: &FsReadCap, sys: &ProcessCap, stage: String, repo: String,
     tag: String) -> Result[Int, String] {
-    let raw: List[String] = oo_fs_read_dir(fs_r, stage);
+    let raw: List[String] = ooda_fs_read_dir(fs_r, stage);
     let mut files: List[String] = list_new();
     let mut i: Int = 0;
     while i < list_len(raw) {
         let nm: String = list_get(raw, i);
         let fp: String = stage + "/" + nm;
-        if nm != "." && !str_starts_with(nm, ".") && !oo_fs_is_dir(fs_r, fp) {
+        if nm != "." && !str_starts_with(nm, ".") && !ooda_fs_is_dir(fs_r, fp) {
             files = list_push(files, nm);
         }
         i = i + 1;

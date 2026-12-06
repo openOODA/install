@@ -27,13 +27,13 @@ fn t_expect(cond: Bool, label: String, p: Int) -> Int {
 fn t_install(fs: &FsReadCap) -> Int {
     let mut p: Int = 0;
     p = t_expect(ins_ver_ok("0.2.9") && ins_ver_ok("12.0.99"), "semver accepts", p);
-    let vr: Result[String, String] = oo_read_file(fs, "VERSION");
+    let vr: Result[String, String] = ooda_read_file(fs, "VERSION");
     let ver: String = match vr { Ok(s) => s, Err(_) => "" };
     p = t_expect(vr.is_ok() && ins_ver_ok(ver), "VERSION file parses", p);
     p = t_expect(ins_pkg_ok(fs), "all four pkg managers non-empty", p);
-    p = t_expect(oo_path_exists(fs, "versions.toml") && oo_path_exists(fs, "install.sh") &&
-        oo_path_exists(fs, "publish-hub.sh"), "shipped files present", p);
-    let sr: Result[String, String] = oo_read_file(fs, "install.sh");
+    p = t_expect(ooda_path_exists(fs, "versions.toml") && ooda_path_exists(fs, "install.sh") &&
+        ooda_path_exists(fs, "publish-hub.sh"), "shipped files present", p);
+    let sr: Result[String, String] = ooda_read_file(fs, "install.sh");
     let src: String = match sr { Ok(s) => s, Err(_) => "" };
     p = t_expect(sr.is_ok() && ins_script_shape(src), "install.sh fail-closed shape", p);
     p = t_expect(ins_flags_ok(src), "all eight canonical flags parsed + documented", p);
@@ -77,7 +77,7 @@ fn t_publish(fs: &FsReadCap) -> Int {
     p = t_expect(tc_ok, "canonical target assets and signatures accepted", p);
     let tr: Result[List[String], String] = pub_targets_parse("openooda,linux,windows");
     p = t_expect(tr.is_ok() && list_len(tr.val) == 3, "three-target csv accepted", p);
-    let phr: Result[String, String] = oo_read_file(fs, "publish-hub.sh");
+    let phr: Result[String, String] = ooda_read_file(fs, "publish-hub.sh");
     let psh: String = match phr { Ok(s) => s, Err(_) => "" };
     p = t_expect(phr.is_ok() && str_contains(psh, "publish-bin") &&
         str_contains(psh, ".ooda-cache/publish-hub"),

@@ -48,7 +48,7 @@ fn t_refuse(fs: &FsReadCap) -> Int {
     p = t_expect(!ins_ver_aligned("/VERSION echo \"9.9.9\"", "0.2.9"),
         "forged fallback version refused", p);
     p = t_expect(!ins_ver_ok(".." + "/0.1"), "traversal ver refused", p);
-    let r: Result[String, String] = oo_read_file(fs, ".." + "/.." + "/etc/" + "passwd");
+    let r: Result[String, String] = ooda_read_file(fs, ".." + "/.." + "/etc/" + "passwd");
     p = t_expect(r.is_err(), "traversal read refused", p);
     return p;
 }

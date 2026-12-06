@@ -14,7 +14,7 @@ fn ps_find_repo(fs_r: &FsReadCap, root: String, pkg: String) -> String {
     let mut i: Int = 0;
     while i < list_len(orgs) {
         let d: String = root + "/" + list_get(orgs, i) + "/" + pkg;
-        if oo_fs_is_dir(fs_r, d) { return d; }
+        if ooda_fs_is_dir(fs_r, d) { return d; }
         i = i + 1;
     }
     return "";
@@ -29,7 +29,7 @@ fn ps_locate_bin(fs_r: &FsReadCap, repo: String, pkg: String, tgt: String) -> St
         let mut j: Int = 0;
         while j < list_len(dirs) {
             let p: String = repo + "/" + list_get(dirs, j) + c;
-            if path_exists(fs_r, p) && !oo_fs_is_dir(fs_r, p) {
+            if path_exists(fs_r, p) && !ooda_fs_is_dir(fs_r, p) {
                 let rd: Result[String, String] = read_file(fs_r, p);
                 if rd.is_ok() && bytes_len(rd.val) > 0 { return p; }
             }
@@ -53,7 +53,7 @@ pub fn pub_copy_file(fs_r: &FsReadCap, fs_w: &FsWriteCap, src: String, dst: Stri
 fn ps_walk_rels(fs_r: &FsReadCap, root: String, rel: String, skip_b: Bool) -> List[String] {
     let mut out: List[String] = list_new();
     let dir: String = if rel == "" { root } else { root + "/" + rel };
-    let ents: List[String] = oo_fs_read_dir(fs_r, dir);
+    let ents: List[String] = ooda_fs_read_dir(fs_r, dir);
     let mut i: Int = 0;
     while i < list_len(ents) {
         let nm: String = list_get(ents, i);
@@ -62,7 +62,7 @@ fn ps_walk_rels(fs_r: &FsReadCap, root: String, rel: String, skip_b: Bool) -> Li
         if skip_b && (nm == "bin" || nm == "dist") { continue; }
         let sub: String = if rel == "" { nm } else { rel + "/" + nm };
         let full: String = root + "/" + sub;
-        if oo_fs_is_dir(fs_r, full) {
+        if ooda_fs_is_dir(fs_r, full) {
             let ch: List[String] = ps_walk_rels(fs_r, root, sub, skip_b);
             let mut k: Int = 0;
             while k < list_len(ch) {
@@ -108,8 +108,8 @@ fn ps_stage_runtime(fs_r: &FsReadCap, fs_w: &FsWriteCap, repo: String, stage: St
     while d_i < list_len(rdirs) {
         let rd_p: String = repo + "/" + list_get(rdirs, d_i);
         d_i = d_i + 1;
-        if !oo_fs_is_dir(fs_r, rd_p) { continue; }
-        let es: List[String] = oo_fs_read_dir(fs_r, rd_p);
+        if !ooda_fs_is_dir(fs_r, rd_p) { continue; }
+        let es: List[String] = ooda_fs_read_dir(fs_r, rd_p);
         let mut ei: Int = 0;
         while ei < list_len(es) {
             let fnm: String = list_get(es, ei);
@@ -192,7 +192,7 @@ pub fn pub_stage_images(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, r
         }
     }
     let ooda_root: String = root + "/openOODA/openOODA";
-    if oo_fs_is_dir(fs_r, ooda_root) {
+    if ooda_fs_is_dir(fs_r, ooda_root) {
         let obin: String = ooda_root + "/bin/openooda";
         if path_exists(fs_r, obin) {
             let _co: Result[Int, String] = pub_copy_file(fs_r, fs_w, obin, stage + "/openooda-linux-x86_64");
@@ -204,7 +204,7 @@ pub fn pub_stage_images(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, r
         if path_exists(fs_r, ooda_root + "/AGENTS.md") {
             let _ca: Result[Int, String] = pub_copy_file(fs_r, fs_w, ooda_root + "/AGENTS.md", cdx + "/AGENTS.md");
         }
-        let cards: List[String] = oo_fs_read_dir(fs_r, ooda_root + "/cards");
+        let cards: List[String] = ooda_fs_read_dir(fs_r, ooda_root + "/cards");
         let mut ci: Int = 0;
         while ci < list_len(cards) {
             let cn: String = list_get(cards, ci);

@@ -64,7 +64,7 @@ fn ph_meta(fr: &FsReadCap, env: &EnvCap, args: List[String]) -> Int {
     let mut i: Int = 0;
     while i < list_len(args) {
         let arg: String = list_get(args, i);
-        if !oo_arg_ok(arg) || str_starts_with(arg, "-") || str_contains(arg, "/") || str_contains(arg, "\\") {
+        if !ooda_arg_ok(arg) || str_starts_with(arg, "-") || str_contains(arg, "/") || str_contains(arg, "\\") {
             println("publish-hub: invalid package or group operand");
             return 2;
         }
