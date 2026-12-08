@@ -23,7 +23,9 @@ ooda-standard = "v2.31.2"
 ooda-verify = "v1.3.3"
 ooda-version = "v0.3.3"
 
-# @system — openOODA-system (29)
+# @system — openOODA-system (31)
+ooda-2d = "v0.1.0"
+ooda-3d = "v0.1.0"
 ooda-archive = "v0.3.8"
 ooda-authority = "v0.9.1"
 ooda-boot = "v0.17.1"
@@ -54,7 +56,7 @@ ooda-theme = "v1.2.3"
 ooda-vault = "v0.8.1"
 ooda-web = "v0.8.5"
 
-# @apps — openOODA-apps (19)
+# @apps — openOODA-apps (20)
 ooda-browser = "v0.8.5"
 ooda-calculator = "v0.4.1"
 ooda-calendar = "v0.1.4"
@@ -64,6 +66,7 @@ ooda-clock = "v0.1.5"
 ooda-code = "v0.3.4"
 ooda-files = "v0.8.4"
 ooda-flasher = "v0.5.6"
+ooda-frame = "v0.2.0"
 ooda-media = "v0.7.5"
 ooda-notepad = "v0.6.9"
 ooda-office = "v0.4.4"

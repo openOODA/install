@@ -34,6 +34,8 @@ DO_UNINSTALL=0
 SELFTEST_SHA=0
 FROM_SOURCE=0
 SOURCE_DIR=""
+MINIMAL=0
+DEFAULT_POOL_SOFT=0
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 # VERSION: read from the VERSION file next to this script, with a fallback
 # for curl|bash invocations where the script is on stdin (no file).
@@ -71,6 +73,10 @@ Options:
                       self-rebuild: unique_fns).
   --pkg NAME          install one binary-pool package for the current target
                       (ooda-os requires minisign)
+  --desktop           add core desktop apps (terminal, files, camera, code, settings, vault, dashboard)
+  --ai                add ooda-inference for local AI / morph-frame
+  --os                add ooda-os ISO + ooda-flasher
+  --minimal           install only core CLI toolchain (skip theme/frame/software/2d/3d defaults)
   --group @GROUP      install a Fedora-style group profile from
                       catalog/groups.oot across openOODA-core, openOODA-system,
                       openOODA-apps, and openOODA-games (@core @system @apps
@@ -108,6 +114,10 @@ for arg in "$@"; do
     --uninstall) DO_UNINSTALL=1;;
     --from-source=*) FROM_SOURCE=1; SOURCE_DIR="${arg#--from-source=}";;
     --from-source) FROM_SOURCE=1;;
+    --desktop) PKG_LIST+=(ooda-terminal ooda-files ooda-camera ooda-code ooda-settings ooda-vault ooda-dashboard);;
+    --ai) PKG_LIST+=(ooda-inference);;
+    --os) PKG_LIST+=(ooda-os ooda-flasher);;
+    --minimal) MINIMAL=1;;
     --selftest-sha) SELFTEST_SHA=1; OPENOODA_HOME="${TMPDIR:-/tmp}/openooda-selftest-sha.$$"; LOG_FILE="$OPENOODA_HOME/install.log";;
     --) DASHDASH=1; break;;
     --*) printf 'install.sh: unknown option: %s (see --help)\n' "$arg" >&2; exit 1;;
@@ -427,9 +437,6 @@ pre_flight() {
   local need_fail=0
   if ! command -v curl >/dev/null 2>&1; then
     err "pre-flight: curl not found in PATH (required)"; need_fail=1
-  fi
-  if ! command -v clang >/dev/null 2>&1; then
-    warn "pre-flight: clang not found (clang >= 15 needed for 'ooda-compiler build'; optional for prebuilt binary install)"
   fi
   for bin in git python3; do
     if ! command -v "$bin" >/dev/null 2>&1; then
@@ -1177,9 +1184,19 @@ install_pkg() {
     note_installed "$name" "$dest" 'from hub (SHA-256 and minisign verified)'
     return 0
   fi
-  sums_ensure || { err "pkg $name: cannot fetch master SHA256SUMS; refuse unsigned install"; return 1; }
+  sums_ensure || {
+    if [[ "${DEFAULT_POOL_SOFT:-0}" == "1" ]]; then
+      warn "pkg $name: master SHA256SUMS unavailable; skipping optional default pool asset"
+      return 0
+    fi
+    err "pkg $name: cannot fetch master SHA256SUMS; refuse unsigned install"; return 1
+  }
   expected="$(sums_expected "$asset")"
   if [[ -z "$expected" ]]; then
+    if [[ "${DEFAULT_POOL_SOFT:-0}" == "1" ]]; then
+      warn "pkg $name: $asset not yet published in SHA256SUMS; skipping until released"
+      return 0
+    fi
     err "pkg $name: no SHA256SUMS entry for $asset; refuse unsigned install"
     return 1
   fi
@@ -1234,9 +1251,19 @@ install_pkg_archive() {
     skip "$name: archive package — the source tree owns $dest_root"
     return 0
   fi
-  sums_ensure || { err "pkg $name: cannot fetch master SHA256SUMS; refuse unsigned install"; return 1; }
+  sums_ensure || {
+    if [[ "${DEFAULT_POOL_SOFT:-0}" == "1" ]]; then
+      warn "pkg $name: master SHA256SUMS unavailable; skipping optional default pool asset"
+      return 0
+    fi
+    err "pkg $name: cannot fetch master SHA256SUMS; refuse unsigned install"; return 1
+  }
   expected="$(sums_expected "$asset")"
   if [[ -z "$expected" ]]; then
+    if [[ "${DEFAULT_POOL_SOFT:-0}" == "1" ]]; then
+      warn "pkg $name: $asset not yet published in SHA256SUMS; skipping until released"
+      return 0
+    fi
     err "pkg $name: no SHA256SUMS entry for $asset; refuse unsigned install"
     return 1
   fi
@@ -1930,7 +1957,7 @@ post_flight() {
   export OODA_FS_READDIR="${OODA_FS_READDIR:-$HOME/.openooda:/etc:/usr}"
   export OODA_FS_WRITEDIR="${OODA_FS_WRITEDIR:-$HOME}"
   local fail=0
-  local bins=(ooda ooda-compiler ooda-package ooda-language ooda-bridge ooda-verify)
+  local bins=(ooda ooda-compiler ooda-package ooda-language ooda-verify)
   for bin in "${bins[@]}"; do
     # Verify by output, not exit code: some tools exit nonzero on --help
     # (opm) or under non-tty stdout (ooda), and a silent stub that exits 0
@@ -1989,7 +2016,7 @@ do_install() {
   if [[ "$FROM_SOURCE" == "1" ]]; then
     step_status "resolving source checkout"
     resolve_source_dir || return 1
-    for key in ooda ooda-compiler ooda-runtime ooda-package ooda-language ooda-bridge ooda-verify; do
+    for key in ooda ooda-compiler ooda-runtime ooda-package ooda-language ooda-verify; do
       step_status "installing $key from source"
       case "$key" in
         ooda-compiler) install_ooda_compiler_from_source || return 1;;
@@ -2000,16 +2027,19 @@ do_install() {
   else
     step_status "loading version pins"
     load_pins
-    for key in ooda ooda-compiler ooda-runtime ooda-package ooda-language ooda-bridge ooda-verify; do
+    for key in ooda ooda-compiler ooda-runtime ooda-package ooda-language ooda-verify; do
       step_status "installing $key"
       install_component "$key" || return 1
     done
   fi
 
-  # step 2b: binary pool selections — --pkg names plus every --group
-  # profile expanded through catalog/groups.oot. Each package verifies
-  # against the master SHA256SUMS before it lands in $BIN_DIR.
-  if ((${#GROUP_LIST[@]} + ${#PKG_LIST[@]})); then
+  # step 2b: universal default pool (theme, frame, software, ooda-2d, ooda-3d)
+  # plus explicit --pkg / --group / --desktop / --ai / --os selections.
+  local -a default_pool=()
+  if [[ "$MINIMAL" != "1" ]]; then
+    default_pool=(ooda-theme ooda-frame ooda-software ooda-2d ooda-3d)
+  fi
+  if ((${#GROUP_LIST[@]} + ${#PKG_LIST[@]} + ${#default_pool[@]})); then
     step_status "expanding package selections"
     local -a want_pkgs=("${PKG_LIST[@]}")
     if ((${#GROUP_LIST[@]})); then
@@ -2031,14 +2061,20 @@ do_install() {
       seen_pkg[$pkg]=1
       install_pkg "$pkg" || return 1
     done
+    for pkg in "${default_pool[@]}"; do
+      [[ -n "$pkg" && -z "${seen_pkg[$pkg]:-}" ]] || continue
+      seen_pkg[$pkg]=1
+      DEFAULT_POOL_SOFT=1 install_pkg "$pkg" || return 1
+    done
   fi
 
   # Retired binaries from older installers (cli/tui absorbed into the canonical
   # ooda CLI; oostd-hw merged into ooda-standard; the oo* component spellings
-  # renamed to canonical ooda-<word> names): sweep stale artifacts so PATH
-  # stays clean. Keep openooda (shipped root binary via --pkg openooda).
+  # renamed to canonical ooda-<word> names; openooda retired as a binary since
+  # openOODA/openOODA is now a pure docs/specs/cards/governance umbrella):
+  # sweep stale artifacts so PATH stays clean.
   if [[ "$DRY_RUN" != "1" ]]; then
-    for stale in cli tui oocli ootui ooda-tui oostd-hw oodac oodar oopm oolsp oomcp oohat oostd \
+    for stale in openooda cli tui oocli ootui ooda-tui oostd-hw oodac oodar oopm oolsp oomcp oohat oostd \
         ooda-binary ooda-build ooda-format ooda-provenance ooda-modem ooda-disk ooda-list \
         ooda-sandbox ooda-text ooda-read ooda-machine ooda-audio ooda-canvas ooda-edit \
         ooda-player ooda-store ooda-console ooda-emulator; do
