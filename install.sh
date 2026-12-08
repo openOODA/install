@@ -2231,6 +2231,25 @@ do_install() {
     stage_ui_fonts
   fi
 
+  # step 3g: cache OOCARD1 capability cards for installed binaries
+  if [[ "$DRY_RUN" != "1" ]]; then
+    step_status "caching OOCARD1 capability cards"
+    local cards_dir="${OPENOODA_HOME:-$HOME/.openooda}/cards"
+    mkdir -p "$cards_dir" 2>/dev/null || true
+    local bin_path name card_out
+    for bin_path in "$BIN_DIR"/*; do
+      [[ -x "$bin_path" && ! -d "$bin_path" ]] || continue
+      name="$(basename "$bin_path")"
+      [[ "$name" == *.a || "$name" == *.EFI || "$name" == *.elf || "$name" == *.oot ]] && continue
+      card_out=$("$bin_path" about --card 2>/dev/null || true)
+      if [[ "$card_out" == OOCARD1* ]]; then
+        printf '%s\n' "$card_out" > "$cards_dir/$name.oot.tmp" 2>/dev/null \
+          && mv -f "$cards_dir/$name.oot.tmp" "$cards_dir/$name.oot" 2>/dev/null \
+          || rm -f "$cards_dir/$name.oot.tmp" 2>/dev/null || true
+      fi
+    done
+  fi
+
   # step 4: shell rc (eval lines via ooda shell-init, embedded fallback)
   step_status "setting up shell environment (all detected shells)"
   if [[ "$DRY_RUN" != "1" ]]; then setup_shell_rc; fi
