@@ -1,0 +1,84 @@
+// # Installer Pool Planner & Path Hygiene
+//
+// Logline: Validates package/prefix names against path traversal and plans install package pools.
+// Setup: Pure functions only; refuses .. in --prefix and --pkg/--group, and unsafe characters.
+// Beats:
+//   1. ins_clean_name and ins_clean_prefix refuse empty, path-traversal (..), and unsafe characters.
+//   2. ins_default_pool emits the 12-package universal default pool or 6-package --minimal core.
+//   3. ins_resolve_pkgs folds --minimal, --desktop, --ai, --os, and --pkg into a unique list.
+
+pub struct InsOpts {
+    action: String,
+    dry_run: Bool,
+    yes: Bool,
+    minimal: Bool,
+    desktop: Bool,
+    ai: Bool,
+    os_flag: Bool,
+    prefix: String,
+    pkgs: List[String],
+    groups: List[String]
+}
+
+pub fn ins_clean_name(s: String) -> Bool {
+    if s == "" || s == "." || s == ".." { return false; }
+    if str_starts_with(s, "-") || str_contains(s, "..") { return false; }
+    if str_contains(s, "/") || str_contains(s, "\\") { return false; }
+    if str_contains(s, " ") || str_contains(s, "\t") || str_contains(s, "\n") { return false; }
+    return true;
+}
+
+pub fn ins_clean_prefix(p: String) -> Bool {
+    if p == "" || str_contains(p, "..") { return false; }
+    if str_contains(p, "\n") || str_contains(p, "\r") || str_contains(p, "\t") { return false; }
+    return true;
+}
+
+pub fn ins_default_pool(minimal: Bool) -> List[String] {
+    let mut out: List[String] = ["ooda", "ooda-compiler", "ooda-runtime", "ooda-package",
+        "ooda-language", "ooda-verify"];
+    if minimal { return out; }
+    let extra: List[String] = ["ooda-theme", "ooda-frame", "ooda-software", "ooda-2d",
+        "ooda-3d", "ooda-connect"];
+    let mut i: Int = 0;
+    while i < list_len(extra) {
+        out = list_push(out, list_get(extra, i));
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn ins_desktop_pkgs() -> List[String] {
+    return ["ooda-terminal", "ooda-files", "ooda-camera", "ooda-code",
+        "ooda-settings", "ooda-vault", "ooda-dashboard"];
+}
+
+fn ip_push_unique(dst0: List[String], src: List[String]) -> List[String] {
+    let mut dst: List[String] = dst0;
+    let mut i: Int = 0;
+    while i < list_len(src) {
+        let item: String = list_get(src, i);
+        let mut seen: Bool = false;
+        let mut j: Int = 0;
+        while j < list_len(dst) {
+            if list_get(dst, j) == item { seen = true; }
+            j = j + 1;
+        }
+        if !seen { dst = list_push(dst, item); }
+        i = i + 1;
+    }
+    return dst;
+}
+
+pub fn ins_resolve_pkgs(opts: InsOpts) -> List[String] {
+    let mut out: List[String] = list_new();
+    let has_explicit: Bool = list_len(opts.pkgs) > 0 || list_len(opts.groups) > 0;
+    if !has_explicit || opts.minimal {
+        out = ip_push_unique(out, ins_default_pool(opts.minimal));
+    }
+    if opts.desktop { out = ip_push_unique(out, ins_desktop_pkgs()); }
+    if opts.ai { out = ip_push_unique(out, ["ooda-inference"]); }
+    if opts.os_flag { out = ip_push_unique(out, ["ooda-os", "ooda-flasher"]); }
+    out = ip_push_unique(out, opts.pkgs);
+    return out;
+}

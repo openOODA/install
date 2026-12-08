@@ -1,0 +1,88 @@
+// # ooda-install CLI Entrypoint
+//
+// Logline: Pure-.oo openOODA bootstrapper with SHA-256 verification and OOCARD1 card caching.
+// Setup: Explicit FsReadCap/FsWriteCap/ProcessCap/EnvCap; imports ins_args, ins_sha, ins_exec.
+// Beats:
+//   1. Emit OOCARD1 capability card matching ooda.pkg on about --card.
+//   2. Handle --help, --version, and --selftest-sha before any filesystem mutation.
+//   3. Delegate install planning and SHA-256-gated execution to ins_run.
+
+import "core/ins_exec.oo";
+
+fn ci_print_card() -> Void {
+    println("OOCARD1");
+    println("name=ooda-install");
+    println("tagline=Pure-.oo openOODA bootstrap installer, SHA-256 verifier, and capability card cacher");
+    println("intents=install,bootstrap,sha256,verify,cards,cli");
+    println("verbs=install,about,selftest-sha");
+    println("caps=FsRead,FsWrite,Process,Env");
+    println("connects=ooda-standard,ooda-package,ooda-verify,ooda-connect");
+    println("example=ooda-install --dry-run --yes");
+}
+
+fn ci_print_help() -> Void {
+    println("openOODA installer (ooda-install) -- pure-.oo bootstrapper");
+    println("Usage: ooda-install [options]");
+    println("Options:");
+    println("  about --card        print OOCARD1 capability card and exit");
+    println("  --help, -h          show this help and exit");
+    println("  --version, -V       print installer version and exit");
+    println("  --dry-run           preview install plan without writing files");
+    println("  --yes, -y           auto-confirm non-interactive install");
+    println("  --minimal           install only core CLI toolchain (6 packages)");
+    println("  --desktop           add core desktop apps");
+    println("  --ai                add ooda-inference");
+    println("  --os                add ooda-os and ooda-flasher");
+    println("  --prefix <dir>      install into <dir> (default: ~/.openooda)");
+    println("  --pkg <name>        install a specific package (repeatable)");
+    println("  --group <name>      install a package group (repeatable)");
+    println("  --selftest-sha      prove SHA-256 gate refuses malformed/forged digests");
+}
+
+fn ci_version(fs_r: &FsReadCap, env: &EnvCap) -> String {
+    let oh: Result[String, String] = env_get(env, "OO_INSTALL_SOURCE");
+    if oh.is_ok() && oh.val != "" {
+        let vr: Result[String, String] = read_file(fs_r, oh.val + "/VERSION");
+        if vr.is_ok() && str_trim(vr.val) != "" { return str_trim(vr.val); }
+    }
+    let lr: Result[String, String] = read_file(fs_r, "VERSION");
+    if lr.is_ok() && str_trim(lr.val) != "" { return str_trim(lr.val); }
+    return "2.12.1";
+}
+
+pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
+    args: List[String]) -> Result[Int, String] {
+    let pr: Result[InsOpts, String] = ins_parse_args(args);
+    if pr.is_err() {
+        println("ooda-install: " + pr.err);
+        return Ok(1);
+    }
+    let opts: InsOpts = pr.val;
+    if opts.action == "about-card" {
+        ci_print_card();
+        return Ok(0);
+    }
+    if opts.action == "help" {
+        ci_print_help();
+        return Ok(0);
+    }
+    if opts.action == "version" {
+        println("openOODA installer " + ci_version(fs_r, env));
+        return Ok(0);
+    }
+    if opts.action == "selftest-sha" {
+        let sr: Result[String, String] = ins_selftest_sha();
+        if sr.is_err() {
+            println("FAIL: " + sr.err);
+            return Ok(1);
+        }
+        println("ok " + sr.val);
+        return Ok(0);
+    }
+    let rr: Result[Int, String] = ins_run(fs_r, fs_w, sys, env, opts);
+    if rr.is_err() {
+        println("ooda-install: " + rr.err);
+        return Ok(1);
+    }
+    return Ok(rr.val);
+}

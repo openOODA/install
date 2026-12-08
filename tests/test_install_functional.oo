@@ -1,0 +1,101 @@
+// # ooda-install Functional Suite - Positive-Trust Assertions
+//
+// Logline: Positive assertions for ooda-install CLI parsing, default/minimal pools, selftest-sha,
+//          and OOCARD1 capability card caching.
+// Setup: Imports core/ins_exec.oo; uses FsReadCap/FsWriteCap/ProcessCap/EnvCap for card-cache test.
+// Beats:
+//   1. --dry-run --yes parses cleanly and resolves the 12-package universal default pool.
+//   2. --minimal resolves the 6-package core CLI toolchain and skips default extras.
+//   3. --selftest-sha passes all 7 invalid digest refusals and valid match acceptance.
+//   4. ins_cache_card caches OOCARD1 output to <cards_dir>/<name>.oot and skips non-OOCARD1.
+
+import "core/ins_exec.oo";
+
+fn tf_expect(cond: Bool, label: String, p: Int) -> Int {
+    if cond {
+        println("ok " + label);
+        return p + 1;
+    }
+    println("FAIL " + label);
+    return p;
+}
+
+fn tf_has_pkg(xs: List[String], target: String) -> Bool {
+    let mut i: Int = 0;
+    while i < list_len(xs) {
+        if list_get(xs, i) == target { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn tf_test_parsing() -> Int {
+    let mut p: Int = 0;
+    let r_dry: Result[InsOpts, String] = ins_parse_args(["--dry-run", "--yes"]);
+    let dry_ok: Bool = r_dry.is_ok() && r_dry.val.dry_run && r_dry.val.yes &&
+        r_dry.val.action == "install";
+    p = tf_expect(dry_ok, "--dry-run --yes parses", p);
+    let pool: List[String] = ins_resolve_pkgs(r_dry.val);
+    let pool_ok: Bool = list_len(pool) == 12 && tf_has_pkg(pool, "ooda") &&
+        tf_has_pkg(pool, "ooda-compiler") && tf_has_pkg(pool, "ooda-runtime") &&
+        tf_has_pkg(pool, "ooda-package") && tf_has_pkg(pool, "ooda-language") &&
+        tf_has_pkg(pool, "ooda-verify") && tf_has_pkg(pool, "ooda-theme") &&
+        tf_has_pkg(pool, "ooda-frame") && tf_has_pkg(pool, "ooda-software") &&
+        tf_has_pkg(pool, "ooda-2d") && tf_has_pkg(pool, "ooda-3d") &&
+        tf_has_pkg(pool, "ooda-connect");
+    p = tf_expect(pool_ok, "default pool has 12 canonical packages", p);
+    let r_min: Result[InsOpts, String] = ins_parse_args(["--minimal", "--dry-run"]);
+    let min_pool: List[String] = if r_min.is_ok() { ins_resolve_pkgs(r_min.val) } else { list_new() };
+    let min_ok: Bool = r_min.is_ok() && r_min.val.minimal && list_len(min_pool) == 6 &&
+        !tf_has_pkg(min_pool, "ooda-theme") && !tf_has_pkg(min_pool, "ooda-connect");
+    p = tf_expect(min_ok, "--minimal resolves 6-package core pool", p);
+    let r_all: Result[InsOpts, String] = ins_parse_args(["--desktop", "--ai", "--os",
+        "--prefix", "/tmp/oo-test", "--pkg", "ooda-archive", "--group", "@core"]);
+    let all_pool: List[String] = if r_all.is_ok() { ins_resolve_pkgs(r_all.val) } else { list_new() };
+    let all_ok: Bool = r_all.is_ok() && r_all.val.prefix == "/tmp/oo-test" &&
+        tf_has_pkg(all_pool, "ooda-terminal") && tf_has_pkg(all_pool, "ooda-inference") &&
+        tf_has_pkg(all_pool, "ooda-os") && tf_has_pkg(all_pool, "ooda-archive");
+    p = tf_expect(all_ok, "--desktop --ai --os --prefix --pkg --group", p);
+    let r_card: Result[InsOpts, String] = ins_parse_args(["about", "--card"]);
+    p = tf_expect(r_card.is_ok() && r_card.val.action == "about-card", "about --card parses", p);
+    let r_st: Result[InsOpts, String] = ins_parse_args(["--selftest-sha"]);
+    p = tf_expect(r_st.is_ok() && r_st.val.action == "selftest-sha", "--selftest-sha parses", p);
+    return p;
+}
+
+fn tf_test_card_cache(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap) -> Int {
+    let mut p: Int = 0;
+    let st: Result[String, String] = ins_selftest_sha();
+    p = tf_expect(st.is_ok(), "ins_selftest_sha passes", p);
+    let td_r: Result[String, String] = sys_exec(sys, "mktemp", "-d", "/tmp/oo-ins-fn.XXXXXX");
+    if td_r.is_err() { return tf_expect(false, "mktemp for card cache", p); }
+    let td: String = str_trim(td_r.val);
+    let cards: String = td + "/cards";
+    let bin_ok: String = td + "/fake-good";
+    let bin_bad: String = td + "/fake-bad";
+    let _w1: Result[Void, String] = write_file(fs_w, bin_ok,
+        "#!/bin/sh\necho OOCARD1\necho name=fake-good\n");
+    let _w2: Result[Void, String] = write_file(fs_w, bin_bad,
+        "#!/bin/sh\necho NOT_A_CARD\n");
+    let _c1: Result[Int, String] = sys_exec_wait(sys, "chmod", ["0755", bin_ok, bin_bad]);
+    let cr1: Result[Bool, String] = ins_cache_card(fs_w, sys, bin_ok, cards, "fake-good");
+    let rd1: Result[String, String] = read_file(fs_r, cards + "/fake-good.oot");
+    p = tf_expect(cr1.is_ok() && cr1.val && rd1.is_ok() && str_starts_with(rd1.val, "OOCARD1"),
+        "ins_cache_card writes OOCARD1 card", p);
+    let cr2: Result[Bool, String] = ins_cache_card(fs_w, sys, bin_bad, cards, "fake-bad");
+    p = tf_expect(cr2.is_ok() && !cr2.val && !path_exists(fs_r, cards + "/fake-bad.oot"),
+        "ins_cache_card ignores non-OOCARD1 output", p);
+    let _rm: Result[Int, String] = sys_exec_wait(sys, "rm", ["-rf", td]);
+    return p;
+}
+
+pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, _env: &EnvCap,
+    _args: List[String]) -> Result[Int, String] {
+    let p: Int = tf_test_parsing() + tf_test_card_cache(fs_r, fs_w, sys);
+    if p == 9 {
+        println("PASS: ooda-install functional suite (9/9 assertions)");
+        return Ok(0);
+    }
+    println("FAIL: ooda-install functional suite (" + p.to_string() + "/9 assertions)");
+    return Ok(2);
+}

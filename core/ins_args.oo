@@ -1,0 +1,135 @@
+// # Installer Argument Parser
+//
+// Logline: Parses CLI flags for ooda-install and enforces fail-closed option-argument rules.
+// Setup: Imports InsOpts, ins_clean_name, and ins_clean_prefix from core/ins_pool.oo.
+// Beats:
+//   1. ia_take_val and ia_parse_kv validate --prefix, --pkg, and --group operands.
+//   2. ins_parse_args decodes about/--card, --help, --version, --selftest-sha, and install flags.
+
+import "core/ins_pool.oo";
+
+fn ia_take_val(args: List[String], idx: Int, flag: String) -> Result[String, String] {
+    if idx >= list_len(args) { return Err(flag + " requires an argument"); }
+    let v: String = list_get(args, idx);
+    if str_starts_with(v, "-") { return Err(flag + " requires an argument"); }
+    return Ok(v);
+}
+
+fn ia_strip_at(s: String) -> String {
+    if str_starts_with(s, "@") { return str_slice(s, 1, chars_len(s)); }
+    return s;
+}
+
+fn ia_parse_kv(args: List[String], i: Int, a: String, o0: InsOpts) -> Result[Int, String] {
+    if a == "--prefix" {
+        let vr: Result[String, String] = ia_take_val(args, i, "--prefix");
+        if vr.is_err() { return Err(vr.err); }
+        if !ins_clean_prefix(vr.val) { return Err("invalid --prefix: " + vr.val); }
+        return Ok(1);
+    }
+    if str_starts_with(a, "--prefix=") {
+        let v: String = str_slice(a, 9, chars_len(a));
+        if !ins_clean_prefix(v) { return Err("invalid --prefix: " + v); }
+        return Ok(0);
+    }
+    if a == "--pkg" {
+        let vr: Result[String, String] = ia_take_val(args, i, "--pkg");
+        if vr.is_err() { return Err(vr.err); }
+        if !ins_clean_name(vr.val) { return Err("invalid --pkg: " + vr.val); }
+        return Ok(1);
+    }
+    if str_starts_with(a, "--pkg=") {
+        let v: String = str_slice(a, 6, chars_len(a));
+        if !ins_clean_name(v) { return Err("invalid --pkg: " + v); }
+        return Ok(0);
+    }
+    if a == "--group" {
+        let vr: Result[String, String] = ia_take_val(args, i, "--group");
+        if vr.is_err() { return Err(vr.err); }
+        if !ins_clean_name(ia_strip_at(vr.val)) { return Err("invalid --group: " + vr.val); }
+        return Ok(1);
+    }
+    if str_starts_with(a, "--group=") {
+        let raw: String = str_slice(a, 8, chars_len(a));
+        if !ins_clean_name(ia_strip_at(raw)) { return Err("invalid --group: " + raw); }
+        return Ok(0);
+    }
+    let _u: String = o0.action;
+    return Err("unknown option: " + a);
+}
+
+fn ia_apply_kv(a: String, val: String, o0: InsOpts) -> InsOpts {
+    let mut o: InsOpts = o0;
+    if a == "--prefix" { o.prefix = val; }
+    if str_starts_with(a, "--prefix=") { o.prefix = str_slice(a, 9, chars_len(a)); }
+    if a == "--pkg" { o.pkgs = list_push(o.pkgs, val); }
+    if str_starts_with(a, "--pkg=") { o.pkgs = list_push(o.pkgs, str_slice(a, 6, chars_len(a))); }
+    if a == "--group" { o.groups = list_push(o.groups, val); }
+    if str_starts_with(a, "--group=") {
+        o.groups = list_push(o.groups, str_slice(a, 8, chars_len(a)));
+    }
+    return o;
+}
+
+pub fn ins_parse_args(args: List[String]) -> Result[InsOpts, String] {
+    let mut o: InsOpts = InsOpts {
+        action: "install", dry_run: false, yes: false, minimal: false,
+        desktop: false, ai: false, os_flag: false, prefix: "",
+        pkgs: list_new(), groups: list_new()
+    };
+    let n: Int = list_len(args);
+    if n >= 1 && list_get(args, 0) == "about" {
+        if n == 1 || (n == 2 && list_get(args, 1) == "--card") {
+            o.action = "about-card";
+            return Ok(o);
+        }
+        return Err("usage: ooda-install about [--card]");
+    }
+    let mut i: Int = 0;
+    while i < n {
+        let a: String = list_get(args, i);
+        i = i + 1;
+        if a == "--help" || a == "-h" {
+            o.action = "help";
+            return Ok(o);
+        }
+        if a == "--version" || a == "-V" {
+            o.action = "version";
+            return Ok(o);
+        }
+        if a == "--selftest-sha" {
+            o.action = "selftest-sha";
+            return Ok(o);
+        }
+        if a == "--dry-run" {
+            o.dry_run = true;
+            continue;
+        }
+        if a == "--yes" || a == "-y" {
+            o.yes = true;
+            continue;
+        }
+        if a == "--minimal" {
+            o.minimal = true;
+            continue;
+        }
+        if a == "--desktop" {
+            o.desktop = true;
+            continue;
+        }
+        if a == "--ai" {
+            o.ai = true;
+            continue;
+        }
+        if a == "--os" {
+            o.os_flag = true;
+            continue;
+        }
+        let kv: Result[Int, String] = ia_parse_kv(args, i, a, o);
+        if kv.is_err() { return Err(kv.err); }
+        let val: String = if kv.val == 1 { list_get(args, i) } else { "" };
+        o = ia_apply_kv(a, val, o);
+        if kv.val == 1 { i = i + 1; }
+    }
+    return Ok(o);
+}

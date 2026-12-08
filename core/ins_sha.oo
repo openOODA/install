@@ -1,0 +1,91 @@
+// # Installer SHA-256 Verification Gate
+//
+// Logline: Strict lowercase 64-hex SHA-256 verification, SHA256SUMS lookup, and selftest-sha gate.
+// Setup: Imports sha256_hex from ooda-standard; fails closed on empty, malformed, or mismatched sums.
+// Beats:
+//   1. ins_is_hex_lower enforces exact 64-character lowercase [0-9a-f] digest shape.
+//   2. ins_sha256_verify hashes payload bytes and compares against a validated digest.
+//   3. ins_sums_lookup extracts and validates an asset digest from SHA256SUMS text.
+//   4. ins_selftest_sha proves all 7 invalid digest shapes refuse and a match accepts.
+
+import "ooda-standard/sec/hash/sha256.oo";
+
+pub fn ins_is_hex_lower(s: String) -> Bool {
+    if bytes_len(s) != 64 { return false; }
+    let mut i: Int = 0;
+    while i < 64 {
+        let b: Int = byte_at(s, i);
+        let is_d: Bool = b >= 48 && b <= 57;
+        let is_a: Bool = b >= 97 && b <= 102;
+        if !is_d && !is_a { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+pub fn ins_sha256_verify(expected_hex: String, body: String) -> Result[String, String] {
+    if expected_hex == "" { return Err("empty sha256 digest (refuse unsigned install)"); }
+    if !ins_is_hex_lower(expected_hex) {
+        return Err("malformed sha256 digest (expected 64 lowercase hex)");
+    }
+    let actual: String = sha256_hex(body);
+    if actual != expected_hex {
+        return Err("sha256 mismatch: expected " + expected_hex + " got " + actual);
+    }
+    return Ok(actual);
+}
+
+pub fn ins_sums_lookup(sums_txt: String, asset: String) -> Result[String, String] {
+    if sums_txt == "" || asset == "" { return Err("missing SHA256SUMS entry for " + asset); }
+    let lines: List[String] = str_split(sums_txt, "\n");
+    let mut i: Int = 0;
+    while i < list_len(lines) {
+        let ln: String = str_trim(list_get(lines, i));
+        i = i + 1;
+        if bytes_len(ln) <= 65 { continue; }
+        let dig: String = str_slice(ln, 0, 64);
+        let mut rest: String = str_slice(ln, 64, chars_len(ln));
+        if str_starts_with(rest, "  ") || str_starts_with(rest, " *") {
+            rest = str_slice(rest, 2, chars_len(rest));
+            if rest == asset {
+                if !ins_is_hex_lower(dig) {
+                    return Err("malformed digest in SHA256SUMS for " + asset);
+                }
+                return Ok(dig);
+            }
+        }
+    }
+    return Err("missing SHA256SUMS entry for " + asset);
+}
+
+fn st_expect_err(r: Result[String, String], label: String) -> Result[Void, String] {
+    if r.is_ok() { return Err("selftest-sha: " + label + " must fail"); }
+    return Ok(());
+}
+
+pub fn ins_selftest_sha() -> Result[String, String] {
+    let payload: String = "openooda-asset";
+    let good: String = sha256_hex(payload);
+    let r0: Result[Void, String] = st_expect_err(ins_sums_lookup("", "bin"), "missing");
+    if r0.is_err() { return Err(r0.err); }
+    let r1: Result[Void, String] = st_expect_err(ins_sha256_verify("", payload), "empty");
+    if r1.is_err() { return Err(r1.err); }
+    let zeros: String = "0000000000000000000000000000000000000000000000000000000000000000";
+    let r2: Result[Void, String] = st_expect_err(ins_sha256_verify(zeros, payload), "mismatch");
+    if r2.is_err() { return Err(r2.err); }
+    let upper: String = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    let r3: Result[Void, String] = st_expect_err(ins_sha256_verify(upper, payload), "uppercase");
+    if r3.is_err() { return Err(r3.err); }
+    let nonhex: String = "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz";
+    let r4: Result[Void, String] = st_expect_err(ins_sha256_verify(nonhex, payload), "nonhex");
+    if r4.is_err() { return Err(r4.err); }
+    let trunc: String = str_slice(good, 0, 63);
+    let r5: Result[Void, String] = st_expect_err(ins_sha256_verify(trunc, payload), "truncated");
+    if r5.is_err() { return Err(r5.err); }
+    let over: String = good + "0";
+    let r6: Result[Void, String] = st_expect_err(ins_sha256_verify(over, payload), "overlength");
+    if r6.is_err() { return Err(r6.err); }
+    let ok_r: Result[String, String] = ins_sha256_verify(good, payload);
+    if ok_r.is_err() { return Err("selftest-sha: matching digest must pass"); }
+    return Ok("selftest-sha: missing/empty/mismatch/uppercase/nonhex/truncated/overlength refuse, match accepts");
+}

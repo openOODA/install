@@ -1,0 +1,82 @@
+// # ooda-install Refusal Suite - Negative-Trust Assertions
+//
+// Logline: Negative-trust assertions that path traversal, bad SHA-256 digests, and unknown flags
+//          are refused fail-closed by ooda-install.
+// Setup: Imports core/ins_exec.oo; pure negative assertions without network calls.
+// Beats:
+//   1. Path-traversal (..) in --prefix, --pkg, and --group is refused.
+//   2. Empty, mismatch, uppercase, non-hex, truncated, overlength, and missing SHA-256 are refused.
+//   3. Unknown flags and dangling option operands are refused.
+
+import "core/ins_args.oo";
+import "core/ins_sha.oo";
+
+fn tr_expect(cond: Bool, label: String, p: Int) -> Int {
+    if cond {
+        println("ok " + label);
+        return p + 1;
+    }
+    println("FAIL " + label);
+    return p;
+}
+
+fn tr_refuse_paths() -> Int {
+    let mut p: Int = 0;
+    p = tr_expect(ins_parse_args(["--prefix", "/tmp/../etc"]).is_err(),
+        ".. in --prefix refused", p);
+    p = tr_expect(ins_parse_args(["--prefix=.."]).is_err(),
+        ".. in --prefix= refused", p);
+    p = tr_expect(ins_parse_args(["--pkg", "../evil"]).is_err(),
+        ".. in --pkg refused", p);
+    p = tr_expect(ins_parse_args(["--pkg=foo/bar"]).is_err(),
+        "slash in --pkg= refused", p);
+    p = tr_expect(ins_parse_args(["--group", "@../evil"]).is_err(),
+        ".. in --group refused", p);
+    return p;
+}
+
+fn tr_refuse_sha() -> Int {
+    let mut p: Int = 0;
+    let body: String = "openooda-payload";
+    p = tr_expect(ins_sha256_verify("", body).is_err(),
+        "empty sha256 refused", p);
+    p = tr_expect(ins_sha256_verify("0000000000000000000000000000000000000000000000000000000000000000", body).is_err(),
+        "mismatched sha256 refused", p);
+    p = tr_expect(ins_sha256_verify("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", body).is_err(),
+        "uppercase sha256 refused", p);
+    p = tr_expect(ins_sha256_verify("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", body).is_err(),
+        "non-hex sha256 refused", p);
+    p = tr_expect(ins_sha256_verify("abcd", body).is_err(),
+        "short sha256 refused", p);
+    let over: String = "00000000000000000000000000000000000000000000000000000000000000000";
+    p = tr_expect(ins_sha256_verify(over, body).is_err(),
+        "overlength sha256 refused", p);
+    p = tr_expect(ins_sums_lookup("0000  other-bin\n", "ooda-linux-x86_64").is_err(),
+        "missing SHA256SUMS entry refused", p);
+    return p;
+}
+
+fn tr_refuse_flags() -> Int {
+    let mut p: Int = 0;
+    p = tr_expect(ins_parse_args(["--bogus-flag-zzz"]).is_err(),
+        "unknown flag refused", p);
+    p = tr_expect(ins_parse_args(["--pkg"]).is_err(),
+        "dangling --pkg refused", p);
+    p = tr_expect(ins_parse_args(["--pkg", "--yes"]).is_err(),
+        "--pkg swallowing flag refused", p);
+    p = tr_expect(ins_parse_args(["--prefix"]).is_err(),
+        "dangling --prefix refused", p);
+    p = tr_expect(ins_parse_args(["about", "--bogus"]).is_err(),
+        "unknown about subflag refused", p);
+    return p;
+}
+
+pub fn main(_args: List[String]) -> Result[Int, String] {
+    let p: Int = tr_refuse_paths() + tr_refuse_sha() + tr_refuse_flags();
+    if p == 17 {
+        println("PASS: ooda-install refusal suite (17/17 assertions)");
+        return Ok(0);
+    }
+    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/17 assertions)");
+    return Ok(2);
+}
