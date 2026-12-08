@@ -7,7 +7,7 @@
 //   1. pub_targets_parse admits only unique openooda, linux, and windows targets.
 //   2. pub_pkg_targets reads ooda.pkg targets= and defaults absent metadata to linux.
 //   3. pub_target_asset/pub_target_cands bind each target to release and source binary names.
-//   4. pub_is_target_asset admits only canonical lowercase ooda package target assets/signatures.
+//   4. pub_is_target_asset admits only canonical lowercase letters-and-digits ooda package stems.
 
 fn pt_field(src: String, key: String) -> String {
     let ls: List[String] = str_split(src, "\n");
@@ -92,10 +92,13 @@ pub fn pub_is_target_asset(name: String) -> Bool {
     if !str_starts_with(base, "ooda-") { return false; }
     let stem: String = str_slice(base, 5, end);
     if stem == "" { return false; }
+    // A stem is lowercase letters and digits only; underscores and every other byte refuse.
     let mut i: Int = 0;
     while i < bytes_len(stem) {
         let b: Int = byte_at(stem, i);
-        if b < 97 || b > 122 { return false; }
+        let alpha: Bool = b >= 97 && b <= 122;
+        let digit: Bool = b >= 48 && b <= 57;
+        if !alpha && !digit { return false; }
         i = i + 1;
     }
     return true;
