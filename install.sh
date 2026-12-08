@@ -76,7 +76,7 @@ Options:
   --desktop           add core desktop apps (terminal, files, camera, code, settings, vault, dashboard)
   --ai                add ooda-inference for local AI / morph-frame
   --os                add ooda-os ISO + ooda-flasher
-  --minimal           install only core CLI toolchain (skip theme/frame/software/2d/3d defaults)
+  --minimal           install only core CLI toolchain (skip theme/frame/software/2d/3d/connect defaults)
   --group @GROUP      install a Fedora-style group profile from
                       catalog/groups.oot across openOODA-core, openOODA-system,
                       openOODA-apps, and openOODA-games (@core @system @apps
@@ -2033,11 +2033,11 @@ do_install() {
     done
   fi
 
-  # step 2b: universal default pool (theme, frame, software, ooda-2d, ooda-3d)
+  # step 2b: universal default pool (theme, frame, software, ooda-2d, ooda-3d, ooda-connect)
   # plus explicit --pkg / --group / --desktop / --ai / --os selections.
   local -a default_pool=()
   if [[ "$MINIMAL" != "1" ]]; then
-    default_pool=(ooda-theme ooda-frame ooda-software ooda-2d ooda-3d)
+    default_pool=(ooda-theme ooda-frame ooda-software ooda-2d ooda-3d ooda-connect)
   fi
   if ((${#GROUP_LIST[@]} + ${#PKG_LIST[@]} + ${#default_pool[@]})); then
     step_status "expanding package selections"
