@@ -2016,7 +2016,7 @@ do_install() {
   if [[ "$FROM_SOURCE" == "1" ]]; then
     step_status "resolving source checkout"
     resolve_source_dir || return 1
-    for key in ooda ooda-compiler ooda-runtime ooda-package ooda-language ooda-verify; do
+    for key in ooda ooda-compiler ooda-runtime ooda-package ooda-language ooda-bridge ooda-verify; do
       step_status "installing $key from source"
       case "$key" in
         ooda-compiler) install_ooda_compiler_from_source || return 1;;
@@ -2027,7 +2027,7 @@ do_install() {
   else
     step_status "loading version pins"
     load_pins
-    for key in ooda ooda-compiler ooda-runtime ooda-package ooda-language ooda-verify; do
+    for key in ooda ooda-compiler ooda-runtime ooda-package ooda-language ooda-bridge ooda-verify; do
       step_status "installing $key"
       install_component "$key" || return 1
     done
