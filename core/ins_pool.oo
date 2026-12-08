@@ -15,9 +15,14 @@ pub struct InsOpts {
     desktop: Bool,
     ai: Bool,
     os_flag: Bool,
+    target: String,
     prefix: String,
     pkgs: List[String],
     groups: List[String]
+}
+
+pub fn ins_valid_target(t: String) -> Bool {
+    return t == "linux" || t == "windows" || t == "openooda";
 }
 
 pub fn ins_clean_name(s: String) -> Bool {

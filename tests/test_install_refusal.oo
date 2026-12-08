@@ -68,15 +68,21 @@ fn tr_refuse_flags() -> Int {
         "dangling --prefix refused", p);
     p = tr_expect(ins_parse_args(["about", "--bogus"]).is_err(),
         "unknown about subflag refused", p);
+    p = tr_expect(ins_parse_args(["--target", "bogus"]).is_err(),
+        "unknown --target refused", p);
+    p = tr_expect(ins_parse_args(["--target"]).is_err(),
+        "dangling --target refused", p);
+    p = tr_expect(ins_parse_args(["--target=darwin"]).is_err(),
+        "unsupported --target=darwin refused", p);
     return p;
 }
 
 pub fn main(_args: List[String]) -> Result[Int, String] {
     let p: Int = tr_refuse_paths() + tr_refuse_sha() + tr_refuse_flags();
-    if p == 17 {
-        println("PASS: ooda-install refusal suite (17/17 assertions)");
+    if p == 20 {
+        println("PASS: ooda-install refusal suite (20/20 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/17 assertions)");
+    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/20 assertions)");
     return Ok(2);
 }

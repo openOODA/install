@@ -1,28 +1,26 @@
 // # Installer Execution Engine & Card Cacher
 //
 // Logline: Executes dry-run plans, SHA-256-gated asset installs, and OOCARD1 card caching.
-// Setup: Explicit FsReadCap/FsWriteCap/ProcessCap/EnvCap; fails closed on missing or bad SHA-256.
+// Setup: Explicit FsReadCap/FsWriteCap/ProcessCap/EnvCap; zero POSIX shell deps (pure-.oo FS).
 // Beats:
-//   1. ins_asset_name and ins_dest_name map package names to hub assets and bin/ targets.
-//   2. ins_cache_card runs <bin> about --card and caches OOCARD1 payloads to cards/<name>.oot.
-//   3. ins_install_pkg fetches, SHA-256 verifies, atomically installs, and caches each package.
-//   4. ins_run orchestrates prefix resolution, pool selection, dry-run preview, and installs.
+//   1. ins_asset_name / ins_dest_name delegate to core/ins_plat.oo (linux default).
+//   2. ins_cache_card runs <bin> about --card and atomically caches OOCARD1 cards/<name>.oot.
+//   3. ins_install_pkg fetches, SHA-256 verifies, atomically replaces, and caches each package.
+//   4. ins_run resolves OS target & prefix, prints plan, and runs installs cleanly.
 
 import "core/ins_sha.oo";
-import "core/ins_args.oo";
+import "core/ins_plat.oo";
 
 pub fn ins_asset_name(pkg: String) -> String {
-    if pkg == "ooda-runtime" { return "libooda-runtime.a"; }
-    return pkg + "-linux-x86_64";
+    return ins_asset_name_for(pkg, "linux");
 }
 
 pub fn ins_dest_name(pkg: String) -> String {
-    if pkg == "ooda-runtime" { return "libooda-runtime.a"; }
-    return pkg;
+    return ins_dest_name_for(pkg, "linux");
 }
 
-pub fn ins_cache_card(fs_w: &FsWriteCap, sys: &ProcessCap, bin_path: String,
-    cards_dir: String, name: String) -> Result[Bool, String] {
+pub fn ins_cache_card(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, bin_path: String,
+    cards_dir: String, name: String, is_win: Bool) -> Result[Bool, String] {
     if !ins_clean_name(name) || !ins_clean_prefix(cards_dir) {
         return Err("invalid card cache path or name");
     }
@@ -30,38 +28,68 @@ pub fn ins_cache_card(fs_w: &FsWriteCap, sys: &ProcessCap, bin_path: String,
     if cr.is_err() { return Ok(false); }
     let out: String = str_trim(cr.val);
     if !str_starts_with(out, "OOCARD1") { return Ok(false); }
-    let mk: Result[Int, String] = sys_exec_wait(sys, "mkdir", ["-p", cards_dir]);
-    if mk.is_err() || mk.val != 0 { return Err("cannot create cards dir: " + cards_dir); }
+    let mk: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, cards_dir);
+    if mk.is_err() { return Err(mk.err); }
     let dst: String = cards_dir + "/" + name + ".oot";
     let tmp: String = dst + ".tmp";
     let wr: Result[Void, String] = write_file(fs_w, tmp, out + "\n");
     if wr.is_err() { return Err("cannot write card: " + tmp); }
-    let mv: Result[Int, String] = sys_exec_wait(sys, "mv", ["-f", tmp, dst]);
-    if mv.is_err() || mv.val != 0 {
-        let _rm: Result[Int, String] = sys_exec_wait(sys, "rm", ["-f", tmp]);
-        return Err("cannot commit card: " + dst);
+    let rp: Result[Void, String] = ins_atomic_replace(fs_w, tmp, dst, is_win);
+    if rp.is_err() {
+        let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+        return Err(rp.err);
     }
     return Ok(true);
 }
 
-fn ie_fetch_sums(fs_r: &FsReadCap, sys: &ProcessCap, tmp_dir: String) -> Result[String, String] {
+fn ie_fetch_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir: String,
+    is_win: Bool) -> Result[String, String] {
     let url: String = "https://github.com/openOODA/install/releases/latest/download/SHA256SUMS";
     let dst: String = tmp_dir + "/SHA256SUMS.tmp";
-    let cr: Result[Int, String] = sys_exec_wait(sys, "curl", ["-fsSL", "--max-time", "30", "-o", dst, url]);
-    if cr.is_err() || cr.val != 0 { return Err("failed to fetch master SHA256SUMS"); }
+    let curl_bin: String = if is_win { "curl.exe" } else { "curl" };
+    let cr: Result[Int, String] = sys_exec_wait(sys, curl_bin,
+        ["-fsSL", "--max-time", "30", "-o", dst, url]);
+    if cr.is_err() || cr.val != 0 {
+        let _rm0: Result[Void, String] = ooda_fs_remove_file(fs_w, dst);
+        return Err("failed to fetch master SHA256SUMS");
+    }
     let rd: Result[String, String] = read_file(fs_r, dst);
-    let _rm: Result[Int, String] = sys_exec_wait(sys, "rm", ["-f", dst]);
+    let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, dst);
     if rd.is_err() || rd.val == "" { return Err("empty master SHA256SUMS"); }
     return Ok(rd.val);
 }
 
-pub fn ins_install_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap,
-    prefix: String, pkg: String, sums: String, dry_run: Bool) -> Result[String, String] {
+fn ie_install_write(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp: String,
+    dest: String, dest_nm: String, exp: String, is_win: Bool) -> Result[String, String] {
+    let rd: Result[String, String] = read_file(fs_r, tmp);
+    if rd.is_err() {
+        let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+        return Err("cannot read downloaded asset: " + dest_nm);
+    }
+    let vr: Result[String, String] = ins_sha256_verify(exp, rd.val);
+    if vr.is_err() {
+        let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+        return Err(vr.err);
+    }
+    if !is_win && !str_ends_with(dest_nm, ".a") {
+        let _ch: Result[Void, String] = ooda_fs_chmod(fs_w, tmp, 493);
+    }
+    let rp: Result[Void, String] = ins_atomic_replace(fs_w, tmp, dest, is_win);
+    if rp.is_err() {
+        let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+        return Err(rp.err);
+    }
+    let _s: &ProcessCap = sys;
+    return Ok(vr.val);
+}
+
+pub fn ins_install_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, prefix: String,
+    pkg: String, tgt: String, sums: String, dry_run: Bool) -> Result[String, String] {
     if !ins_clean_name(pkg) { return Err("invalid package name: " + pkg); }
-    let asset: String = ins_asset_name(pkg);
-    let dest_nm: String = ins_dest_name(pkg);
-    let bin_dir: String = prefix + "/bin";
-    let dest: String = bin_dir + "/" + dest_nm;
+    let is_win: Bool = tgt == "windows";
+    let asset: String = ins_asset_name_for(pkg, tgt);
+    let dest_nm: String = ins_dest_name_for(pkg, tgt);
+    let dest: String = prefix + "/bin/" + dest_nm;
     if dry_run {
         println("  [dry-run] " + pkg + " (" + asset + ") -> " + dest);
         return Ok("dry-run");
@@ -70,72 +98,52 @@ pub fn ins_install_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap,
     if exp_r.is_err() { return Err(exp_r.err); }
     let tmp: String = dest + ".tmp";
     let url: String = "https://github.com/openOODA/install/releases/latest/download/" + asset;
-    let dl: Result[Int, String] = sys_exec_wait(sys, "curl", ["-fsSL", "--max-time", "120", "-o", tmp, url]);
+    let curl_bin: String = if is_win { "curl.exe" } else { "curl" };
+    let dl: Result[Int, String] = sys_exec_wait(sys, curl_bin,
+        ["-fsSL", "--max-time", "120", "-o", tmp, url]);
     if dl.is_err() || dl.val != 0 {
-        let _rm: Result[Int, String] = sys_exec_wait(sys, "rm", ["-f", tmp]);
+        let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err("download failed: " + asset);
     }
-    let rd: Result[String, String] = read_file(fs_r, tmp);
-    if rd.is_err() {
-        let _rm: Result[Int, String] = sys_exec_wait(sys, "rm", ["-f", tmp]);
-        return Err("cannot read downloaded asset: " + asset);
-    }
-    let vr: Result[String, String] = ins_sha256_verify(exp_r.val, rd.val);
-    if vr.is_err() {
-        let _rm: Result[Int, String] = sys_exec_wait(sys, "rm", ["-f", tmp]);
-        return Err(vr.err);
-    }
+    let wr: Result[String, String] = ie_install_write(fs_r, fs_w, sys, tmp, dest, dest_nm,
+        exp_r.val, is_win);
+    if wr.is_err() { return Err(wr.err); }
     if !str_ends_with(dest_nm, ".a") {
-        let _ch: Result[Int, String] = sys_exec_wait(sys, "chmod", ["0755", tmp]);
+        let _cc: Result[Bool, String] = ins_cache_card(fs_r, fs_w, sys, dest,
+            prefix + "/cards", pkg, is_win);
     }
-    let mv: Result[Int, String] = sys_exec_wait(sys, "mv", ["-f", tmp, dest]);
-    if mv.is_err() || mv.val != 0 {
-        let _rm: Result[Int, String] = sys_exec_wait(sys, "rm", ["-f", tmp]);
-        return Err("atomic install failed: " + dest);
-    }
-    if !str_ends_with(dest_nm, ".a") {
-        let _cc: Result[Bool, String] = ins_cache_card(fs_w, sys, dest, prefix + "/cards", dest_nm);
-    }
-    println("  ✓ " + pkg + " -> " + dest);
-    return Ok(vr.val);
-}
-
-fn ie_resolve_prefix(env: &EnvCap, given: String) -> Result[String, String] {
-    if given != "" {
-        if !ins_clean_prefix(given) { return Err("invalid --prefix: " + given); }
-        return Ok(given);
-    }
-    let oh: Result[String, String] = env_get(env, "OPENOODA_HOME");
-    if oh.is_ok() && oh.val != "" && ins_clean_prefix(oh.val) { return Ok(oh.val); }
-    let hm: Result[String, String] = env_get(env, "HOME");
-    if hm.is_ok() && hm.val != "" && ins_clean_prefix(hm.val) { return Ok(hm.val + "/.openooda"); }
-    return Err("cannot resolve install prefix (set --prefix or HOME)");
+    println("  ok " + pkg + " -> " + dest);
+    return Ok(wr.val);
 }
 
 pub fn ins_run(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     opts: InsOpts) -> Result[Int, String] {
-    let pr: Result[String, String] = ie_resolve_prefix(env, opts.prefix);
+    let tgt: String = if opts.target != "" { opts.target } else { ins_detect_target(env) };
+    let is_win: Bool = tgt == "windows";
+    let pr: Result[String, String] = ins_resolve_prefix_for(env, opts.prefix, tgt);
     if pr.is_err() { return Err(pr.err); }
     let prefix: String = pr.val;
     let pkgs: List[String] = ins_resolve_pkgs(opts);
     let mode: String = if opts.dry_run { "dry-run" } else { "install" };
-    println("openOODA installer (" + mode + ") prefix=" + prefix + " packages=" +
-        list_len(pkgs).to_string());
+    println("openOODA installer (" + mode + ") target=" + tgt + " prefix=" + prefix +
+        " packages=" + list_len(pkgs).to_string());
     if list_len(opts.groups) > 0 {
         println("  groups: " + list_len(opts.groups).to_string());
     }
     let mut sums: String = "";
     if !opts.dry_run {
-        let mk: Result[Int, String] = sys_exec_wait(sys, "mkdir", ["-p", prefix + "/bin", prefix + "/cards"]);
-        if mk.is_err() || mk.val != 0 { return Err("cannot create prefix dirs under " + prefix); }
-        let sr: Result[String, String] = ie_fetch_sums(fs_r, sys, prefix + "/bin");
+        let mk1: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, prefix + "/bin");
+        if mk1.is_err() { return Err(mk1.err); }
+        let mk2: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, prefix + "/cards");
+        if mk2.is_err() { return Err(mk2.err); }
+        let sr: Result[String, String] = ie_fetch_sums(fs_r, fs_w, sys, prefix + "/bin", is_win);
         if sr.is_err() { return Err(sr.err); }
         sums = sr.val;
     }
     let mut i: Int = 0;
     while i < list_len(pkgs) {
         let ir: Result[String, String] = ins_install_pkg(fs_r, fs_w, sys, prefix,
-            list_get(pkgs, i), sums, opts.dry_run);
+            list_get(pkgs, i), tgt, sums, opts.dry_run);
         if ir.is_err() { return Err(ir.err); }
         i = i + 1;
     }

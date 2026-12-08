@@ -7,6 +7,7 @@
 //   2. Handle --help, --version, and --selftest-sha before any filesystem mutation.
 //   3. Delegate install planning and SHA-256-gated execution to ins_run.
 
+import "core/ins_args.oo";
 import "core/ins_exec.oo";
 
 fn ci_print_card() -> Void {
@@ -33,7 +34,8 @@ fn ci_print_help() -> Void {
     println("  --desktop           add core desktop apps");
     println("  --ai                add ooda-inference");
     println("  --os                add ooda-os and ooda-flasher");
-    println("  --prefix <dir>      install into <dir> (default: ~/.openooda)");
+    println("  --prefix <dir>      install into <dir> (default: ~/.openooda or %USERPROFILE%\\.openooda)");
+    println("  --target <os>       target OS asset layout (linux|windows|openooda; default: auto)");
     println("  --pkg <name>        install a specific package (repeatable)");
     println("  --group <name>      install a package group (repeatable)");
     println("  --selftest-sha      prove SHA-256 gate refuses malformed/forged digests");

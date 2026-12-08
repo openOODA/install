@@ -54,6 +54,17 @@ fn ia_parse_kv(args: List[String], i: Int, a: String, o0: InsOpts) -> Result[Int
         if !ins_clean_name(ia_strip_at(raw)) { return Err("invalid --group: " + raw); }
         return Ok(0);
     }
+    if a == "--target" {
+        let vr: Result[String, String] = ia_take_val(args, i, "--target");
+        if vr.is_err() { return Err(vr.err); }
+        if !ins_valid_target(vr.val) { return Err("invalid --target: " + vr.val); }
+        return Ok(1);
+    }
+    if str_starts_with(a, "--target=") {
+        let v: String = str_slice(a, 9, chars_len(a));
+        if !ins_valid_target(v) { return Err("invalid --target: " + v); }
+        return Ok(0);
+    }
     let _u: String = o0.action;
     return Err("unknown option: " + a);
 }
@@ -68,13 +79,15 @@ fn ia_apply_kv(a: String, val: String, o0: InsOpts) -> InsOpts {
     if str_starts_with(a, "--group=") {
         o.groups = list_push(o.groups, str_slice(a, 8, chars_len(a)));
     }
+    if a == "--target" { o.target = val; }
+    if str_starts_with(a, "--target=") { o.target = str_slice(a, 9, chars_len(a)); }
     return o;
 }
 
 pub fn ins_parse_args(args: List[String]) -> Result[InsOpts, String] {
     let mut o: InsOpts = InsOpts {
         action: "install", dry_run: false, yes: false, minimal: false,
-        desktop: false, ai: false, os_flag: false, prefix: "",
+        desktop: false, ai: false, os_flag: false, target: "", prefix: "",
         pkgs: list_new(), groups: list_new()
     };
     let n: Int = list_len(args);

@@ -1,0 +1,101 @@
+// # Cross-Platform OS Target & Pure-.oo Filesystem Helpers
+//
+// Logline: Target detection, asset/prefix mapping, and pure-.oo mkdir -p / atomic replace.
+// Setup: Zero POSIX shell dependencies; works identically on Linux, openOODA, and Win64 PE32+.
+// Beats:
+//   1. ins_detect_target, ins_asset_name_for, and ins_dest_name_for map OS targets cleanly.
+//   2. ins_resolve_prefix_for honors OPENOODA_HOME, USERPROFILE/LOCALAPPDATA (Win), and HOME.
+//   3. ins_mkdir_p and ins_atomic_replace implement native pure-.oo filesystem mutations.
+
+import "core/ins_pool.oo";
+
+pub fn ins_detect_target(env: &EnvCap) -> String {
+    let os_v: Result[String, String] = env_get(env, "OS");
+    if os_v.is_ok() && os_v.val == "Windows_NT" { return "windows"; }
+    let wd: Result[String, String] = env_get(env, "WINDIR");
+    if wd.is_ok() && wd.val != "" { return "windows"; }
+    return "linux";
+}
+
+pub fn ins_asset_name_for(pkg: String, tgt: String) -> String {
+    if tgt == "windows" {
+        if pkg == "ooda-runtime" { return "libooda-runtime-core-win64.a"; }
+        return pkg + "-windows-x86_64.exe";
+    }
+    if tgt == "openooda" {
+        if pkg == "ooda-runtime" { return "libooda-runtime.a"; }
+        return pkg + "-openooda-x86_64";
+    }
+    if pkg == "ooda-runtime" { return "libooda-runtime.a"; }
+    return pkg + "-linux-x86_64";
+}
+
+pub fn ins_dest_name_for(pkg: String, tgt: String) -> String {
+    if tgt == "windows" {
+        if pkg == "ooda-runtime" { return "libooda-runtime-core-win64.a"; }
+        return pkg + ".exe";
+    }
+    if pkg == "ooda-runtime" { return "libooda-runtime.a"; }
+    return pkg;
+}
+
+pub fn ins_resolve_prefix_for(env: &EnvCap, given: String, tgt: String) -> Result[String, String] {
+    if given != "" {
+        if !ins_clean_prefix(given) { return Err("invalid --prefix: " + given); }
+        return Ok(given);
+    }
+    let oh: Result[String, String] = env_get(env, "OPENOODA_HOME");
+    if oh.is_ok() && oh.val != "" && ins_clean_prefix(oh.val) { return Ok(oh.val); }
+    if tgt == "windows" {
+        let up: Result[String, String] = env_get(env, "USERPROFILE");
+        if up.is_ok() && up.val != "" && ins_clean_prefix(up.val) { return Ok(up.val + "/.openooda"); }
+        let la: Result[String, String] = env_get(env, "LOCALAPPDATA");
+        if la.is_ok() && la.val != "" && ins_clean_prefix(la.val) { return Ok(la.val + "/openOODA"); }
+    }
+    let hm: Result[String, String] = env_get(env, "HOME");
+    if hm.is_ok() && hm.val != "" && ins_clean_prefix(hm.val) { return Ok(hm.val + "/.openooda"); }
+    let up2: Result[String, String] = env_get(env, "USERPROFILE");
+    if up2.is_ok() && up2.val != "" && ins_clean_prefix(up2.val) { return Ok(up2.val + "/.openooda"); }
+    return Err("cannot resolve install prefix (set --prefix, HOME, or USERPROFILE)");
+}
+
+fn ip_ensure_dir(fs_r: &FsReadCap, fs_w: &FsWriteCap, dir: String) -> Result[Void, String] {
+    if dir == "" || dir == "/" || dir == "\\" { return Ok(()); }
+    if chars_len(dir) == 2 && char_at(dir, 1) == ":" { return Ok(()); }
+    if chars_len(dir) == 3 && char_at(dir, 1) == ":" { return Ok(()); }
+    if ooda_fs_is_dir(fs_r, dir) { return Ok(()); }
+    let mk: Result[Void, String] = ooda_fs_mkdir(fs_w, dir);
+    if mk.is_err() && !ooda_fs_is_dir(fs_r, dir) {
+        return Err("mkdir failed: " + dir + " (" + mk.err + ")");
+    }
+    return Ok(());
+}
+
+pub fn ins_mkdir_p(fs_r: &FsReadCap, fs_w: &FsWriteCap, path: String) -> Result[Void, String] {
+    let n: Int = chars_len(path);
+    if n == 0 { return Err("empty directory path"); }
+    let mut acc: String = "";
+    let mut i: Int = 0;
+    while i < n {
+        let c: String = char_at(path, i);
+        if (c == "/" || c == "\\") && i > 0 {
+            let er: Result[Void, String] = ip_ensure_dir(fs_r, fs_w, acc);
+            if er.is_err() { return er; }
+        }
+        acc = acc + c;
+        i = i + 1;
+    }
+    return ip_ensure_dir(fs_r, fs_w, acc);
+}
+
+pub fn ins_atomic_replace(fs_w: &FsWriteCap, tmp: String, dst: String, is_win: Bool) -> Result[Void, String] {
+    let mv: Result[Void, String] = ooda_fs_rename(fs_w, tmp, dst);
+    if mv.is_ok() { return Ok(()); }
+    if is_win {
+        let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, dst);
+        let mv2: Result[Void, String] = ooda_fs_rename(fs_w, tmp, dst);
+        if mv2.is_ok() { return Ok(()); }
+        return Err("replace failed: " + dst + " (" + mv2.err + ")");
+    }
+    return Err("atomic replace failed: " + dst + " (" + mv.err + ")");
+}

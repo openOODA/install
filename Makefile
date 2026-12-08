@@ -12,21 +12,46 @@ OODA_STANDARD_ROOT ?= $(HOME)/.openooda/ooda-standard
 export OODA_STANDARD_ROOT
 TF := .ooda-cache/test_functional
 TR := .ooda-cache/test_refusal
+TIF := .ooda-cache/test_install_functional
+TIR := .ooda-cache/test_install_refusal
 PB := .ooda-cache/publish-hub
+IB := dist/ooda-install-linux-x86_64
+IW := dist/ooda-install-windows-x86_64.exe
 ENV := OO_LIST_AMBIENT_QUOTA=$(OO_LIST_AMBIENT_QUOTA) OO_LINT_ROOTS=$(CURDIR) \
 	OODA_COMPILER=$(RESOLVED_COMP) \
 	OODA_FS_READDIR=$(OODA_READDIR) OODA_FS_WRITEDIR=$(OODA_WRITEDIR) \
 	OODA_RUNTIME_ROOT=$(OODA_RUNTIME_ROOT) OODA_STANDARD_ROOT=$(OODA_STANDARD_ROOT) OODA_NO_JAIL=1
 SRC := $(shell find . -name '*.oo' -not -path './.git/*' -not -path './.ooda-cache/*' -not -path './bin/*' -not -path './dist/*' | sort)
 
-.PHONY: all build publish-bin test check clean
+.PHONY: all build publish-bin install-bin install-win64 test check clean
 
 all: build test
 
-build: $(TF) $(TR) $(PB)
+build: $(TF) $(TR) $(TIF) $(TIR) $(PB)
 	@$(ENV) $(RESOLVED_COMP) check anchor.oo
+	@$(ENV) $(RESOLVED_COMP) check cli/main.oo
 
 publish-bin: $(PB)
+
+install-bin: $(IB)
+
+install-win64: $(IW)
+
+$(IB): $(SRC)
+	@mkdir -p dist
+	$(ENV) $(RESOLVED_COMP) build cli/main.oo -o $(IB)
+
+$(IW): $(SRC)
+	@mkdir -p dist
+	$(ENV) $(RESOLVED_COMP) build --target x86_64-w64-mingw32 cli/main.oo -o $(IW)
+
+$(TIF): $(SRC)
+	@mkdir -p .ooda-cache
+	$(ENV) $(RESOLVED_COMP) build tests/test_install_functional.oo -o $(TIF)
+
+$(TIR): $(SRC)
+	@mkdir -p .ooda-cache
+	$(ENV) $(RESOLVED_COMP) build tests/test_install_refusal.oo -o $(TIR)
 
 $(PB): $(SRC)
 	@mkdir -p .ooda-cache
@@ -43,6 +68,8 @@ $(TR): $(SRC)
 test: build
 	@OODA_LEAK_CHECK=1 PATH=/nonexistent $(ENV) ./$(TF) | grep -q "PASS: functional" && echo "PASS: functional suite (PATH=/nonexistent + OODA_LEAK_CHECK=1)"
 	@OODA_LEAK_CHECK=1 PATH=/nonexistent $(ENV) ./$(TR) | grep -q "PASS: refusal" && echo "PASS: refusal suite (PATH=/nonexistent + OODA_LEAK_CHECK=1)"
+	@OODA_LEAK_CHECK=1 PATH=/nonexistent $(ENV) ./$(TIF) | grep -q "PASS: ooda-install functional" && echo "PASS: ooda-install functional suite (PATH=/nonexistent + OODA_LEAK_CHECK=1)"
+	@OODA_LEAK_CHECK=1 PATH=/nonexistent $(ENV) ./$(TIR) | grep -q "PASS: ooda-install refusal" && echo "PASS: ooda-install refusal suite (PATH=/nonexistent + OODA_LEAK_CHECK=1)"
 	@bash install.sh --help | grep -q -- "--selftest-sha" && echo "PASS: --help documents --selftest-sha"
 	@bash install.sh --version | grep -qF "openOODA installer $$(cat VERSION)" && echo "PASS: --version aligns with VERSION"
 	@bash install.sh --selftest-sha | grep -q "selftest-sha" && echo "PASS: --selftest-sha"
