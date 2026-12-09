@@ -131,25 +131,51 @@ jobs:
 
           LEDGER=/tmp/COMMIT_LEDGER.json
           if [ -f COMMIT_LEDGER ]; then cp COMMIT_LEDGER "$LEDGER"; else echo '{}' > "$LEDGER"; fi
+          command -v ld.lld >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y lld; }
           TAG="$(gh api repos/$RELEASE_REPO/releases/latest -q .tag_name)"
           echo "release tag: $TAG"
           gh release view "$TAG" -R "$RELEASE_REPO" --json assets -q '.assets[].name' | sort > /tmp/release-assets.txt
+
+          manifest_targets() {
+            local p="$1" mp="" raw=""
+            for f in layers/*/"$p"/manifest; do
+              if [ -f "$f" ]; then mp="$f"; break; fi
+            done
+            if [ -n "$mp" ]; then
+              raw="$(sed -n 's/^targets=//p' "$mp" | head -1 | tr -d ' \r')"
+            fi
+            [ -n "$raw" ] && echo "$raw" || echo "linux"
+          }
+          pkg_target_asset() {
+            local p="$1" t="$2"
+            case "$t" in
+              openooda) printf '%s-openooda-x86_64\n' "$p" ;;
+              linux)
+                if [ "$p" = "ooda-runtime" ]; then printf 'libooda-runtime.a\n'
+                elif [ "$p" = "ooda-standard" ]; then printf 'ooda-standard-linux-x86_64.tar.gz\n'
+                else printf '%s-linux-x86_64\n' "$p"
+                fi
+                ;;
+              windows) printf '%s-windows-x86_64.exe\n' "$p" ;;
+            esac
+          }
 
           FORCED="${{ inputs.package }}"
           [ "$FORCED" = "null" ] && FORCED=""
           : > /tmp/changed.txt
           while read -r pkg repo sha; do
             old="$(jq -r --arg k "$repo" '.[$k] // empty' "$LEDGER")"
-            asset="$pkg-linux-x86_64"
-            [ "$pkg" = "ooda-runtime" ] && asset="libooda-runtime.a"
-            [ "$pkg" = "ooda-standard" ] && asset="ooda-standard-linux-x86_64.tar.gz"
             need=0
             if [ -n "$FORCED" ] && [ "$FORCED" != "all" ]; then
               [ "$FORCED" = "$pkg" ] && need=1
             else
               [ "$FORCED" = "all" ] && need=1
               [ "$old" != "$sha" ] && need=1
-              grep -qx "$asset" /tmp/release-assets.txt || need=1
+              IFS=',' read -r -a tgts <<< "$(manifest_targets "$pkg")"
+              for t in "${tgts[@]}"; do
+                asset="$(pkg_target_asset "$pkg" "$t")"
+                [ -n "$asset" ] && { grep -qx "$asset" /tmp/release-assets.txt || need=1; }
+              done
             fi
             if [ "$need" = "1" ]; then printf '%s %s %s\n' "$pkg" "$repo" "$sha" >> /tmp/changed.txt; fi
           done < /tmp/current-sha.txt
@@ -173,6 +199,7 @@ jobs:
           BOOTSTRAP="$HOME/.openooda/bootstrap"
           WORK_ROOT="$HOME/.openooda/build-work"
           OUT_ROOT="$HOME/.openooda/hub-out"
+          command -v ld.lld >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y lld; }
           TAG="$(gh api repos/$RELEASE_REPO/releases/latest -q .tag_name)"
           mkdir -p "$BOOTSTRAP"
           gh release download "$TAG" -R "$RELEASE_REPO" -D "$BOOTSTRAP" \
@@ -221,11 +248,15 @@ jobs:
             # What this run actually built: the commit it came from and the
             # version, capabilities and dependencies the package declares there.
             built_sha="$(git rev-parse HEAD 2>/dev/null || echo "")"
-            pkg_ver=""; pkg_caps=""; pkg_deps=""
+            pkg_ver=""; pkg_caps=""; pkg_deps=""; pkg_targets="linux"; pkg_entry="cli/main.oo"
             if [ -f ooda.pkg ]; then
               pkg_ver="$(sed -n 's/^version=//p' ooda.pkg | head -1)"
               pkg_caps="$(sed -n 's/^caps=//p' ooda.pkg | head -1)"
               pkg_deps="$(sed -n 's/^deps=//p' ooda.pkg | head -1)"
+              raw_targets="$(sed -n 's/^targets=//p' ooda.pkg | head -1 | tr -d ' \r')"
+              [ -n "$raw_targets" ] && pkg_targets="$raw_targets"
+              raw_entry="$(sed -n 's/^entry=//p' ooda.pkg | head -1 | tr -d ' \r')"
+              [ -n "$raw_entry" ] && pkg_entry="$raw_entry"
             fi
             if [ "$pkg" = "ooda-standard" ]; then
               if [ -f core/anchor.oo ] && tar --exclude='.git' --exclude='.ooda-cache' --exclude='bin' --exclude='dist' \
@@ -250,47 +281,112 @@ jobs:
                 exit 1
               fi
             fi
-            if [ -f Makefile ]; then
-              # Every product builds against the published runtime libraries.
-              # ooda-runtime is the exception: it packs those libraries itself,
-              # so its root is its own tree and the published archives are only
-              # the bootstrap it starts from.
-              # Passed through env: an unquoted expansion is not recognised as
-              # an assignment prefix, so the shell would try to execute it.
-              RUNTIME_ENV="OODA_RUNTIME_ROOT=$HOME/.openooda/bin"
-              [ "$pkg" = "ooda-runtime" ] && RUNTIME_ENV="BOOTSTRAP_RUNTIME_ROOT=$HOME/.openooda/bin"
-              OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
-                OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
-                BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 \
-                env $RUNTIME_ENV make build >/dev/null 2>&1 || \
-              OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
-                OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
-                BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 \
-                env $RUNTIME_ENV make >/dev/null 2>&1 || true
-            fi
-            bin=""
-            while IFS= read -r cand; do
-              for rel in "dist/$cand" "bin/$cand" "core/lib/$cand" "scripts/lib/$cand" "$cand"; do
-                if [ -f "$rel" ] && [ -s "$rel" ]; then bin="$rel"; break 2; fi
-              done
-            done < <(bin_candidates "$pkg")
-            if [ -n "$bin" ]; then
-              asset="$pkg-linux-x86_64"; [ "$pkg" = "ooda-runtime" ] && asset="libooda-runtime.a"
-              cp -f "$WORK_ROOT/$pkg/$bin" "$OUT_ROOT/$asset"
-              if [ "$pkg" != "ooda-runtime" ]; then strip --strip-all "$OUT_ROOT/$asset"; fi
-              if [ "$pkg" = "ooda-runtime" ] && [ -f "$WORK_ROOT/$pkg/dist/ooda-runtime" ]; then
-                cp -f "$WORK_ROOT/$pkg/dist/ooda-runtime" "$OUT_ROOT/ooda-runtime-linux-x86_64"
-                strip --strip-all "$OUT_ROOT/ooda-runtime-linux-x86_64"
-              fi
-              if [ "$pkg" = "ooda-runtime" ] && [ -s "$WORK_ROOT/$pkg/core/sec/cap/cap_table.oot" ]; then
-                cp -f "$WORK_ROOT/$pkg/core/sec/cap/cap_table.oot" "$OUT_ROOT/cap_table.oot"
-              fi
-              printf '%s %s %s %s %s %s\n' "$pkg" "$repo" "$built_sha" "$pkg_ver" "$pkg_caps" "$pkg_deps" >> /tmp/built.txt
-              echo "built $pkg -> $asset"
-            else
-              echo "error: no binary produced for $pkg" >&2
-              exit 1
-            fi
+            RUNTIME_ENV="OODA_RUNTIME_ROOT=$HOME/.openooda/bin"
+            [ "$pkg" = "ooda-runtime" ] && RUNTIME_ENV="BOOTSTRAP_RUNTIME_ROOT=$HOME/.openooda/bin"
+            IFS=',' read -r -a tgts <<< "$pkg_targets"
+            for t in "${tgts[@]}"; do
+              case "$t" in
+                linux)
+                  if [ -f Makefile ]; then
+                    # Every product builds against the published runtime libraries.
+                    # ooda-runtime is the exception: it packs those libraries itself,
+                    # so its root is its own tree and the published archives are only
+                    # the bootstrap it starts from.
+                    # Passed through env: an unquoted expansion is not recognised as
+                    # an assignment prefix, so the shell would try to execute it.
+                    OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
+                      OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
+                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 \
+                      env $RUNTIME_ENV make build >/dev/null 2>&1 || \
+                    OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
+                      OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
+                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 \
+                      env $RUNTIME_ENV make >/dev/null 2>&1 || true
+                  fi
+                  bin=""
+                  while IFS= read -r cand; do
+                    for rel in "dist/$cand" "bin/$cand" "core/lib/$cand" "scripts/lib/$cand" "$cand"; do
+                      if [ -f "$rel" ] && [ -s "$rel" ]; then bin="$rel"; break 2; fi
+                    done
+                  done < <(bin_candidates "$pkg")
+                  if [ -n "$bin" ]; then
+                    asset="$pkg-linux-x86_64"; [ "$pkg" = "ooda-runtime" ] && asset="libooda-runtime.a"
+                    cp -f "$WORK_ROOT/$pkg/$bin" "$OUT_ROOT/$asset"
+                    if [ "$pkg" != "ooda-runtime" ]; then strip --strip-all "$OUT_ROOT/$asset"; fi
+                    if [ "$pkg" = "ooda-runtime" ] && [ -f "$WORK_ROOT/$pkg/dist/ooda-runtime" ]; then
+                      cp -f "$WORK_ROOT/$pkg/dist/ooda-runtime" "$OUT_ROOT/ooda-runtime-linux-x86_64"
+                      strip --strip-all "$OUT_ROOT/ooda-runtime-linux-x86_64"
+                    fi
+                    if [ "$pkg" = "ooda-runtime" ] && [ -s "$WORK_ROOT/$pkg/core/sec/cap/cap_table.oot" ]; then
+                      cp -f "$WORK_ROOT/$pkg/core/sec/cap/cap_table.oot" "$OUT_ROOT/cap_table.oot"
+                    fi
+                    if [ "$pkg" = "ooda-runtime" ]; then
+                      for rlib in "$WORK_ROOT/$pkg"/core/lib/libooda-runtime-*.a "$WORK_ROOT/$pkg"/dist/libooda-runtime-*.a; do
+                        [ -f "$rlib" ] && [ -s "$rlib" ] && cp -f "$rlib" "$OUT_ROOT/$(basename "$rlib")"
+                      done
+                    fi
+                    echo "built $pkg (linux) -> $asset"
+                  else
+                    echo "error: no linux binary produced for $pkg" >&2
+                    exit 1
+                  fi
+                  ;;
+                openooda)
+                  if [ -f Makefile ] && grep -qE '^build-openooda:' Makefile; then
+                    OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
+                      OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
+                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 OODA_LOCAL_ONLY=1 \
+                      env $RUNTIME_ENV make build-openooda >/dev/null 2>&1 || true
+                  else
+                    mkdir -p dist
+                    OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
+                      OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
+                      OODA_RUNTIME_ROOT="$HOME/.openooda/bin" \
+                      OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 OODA_LOCAL_ONLY=1 \
+                      "$BOOTSTRAP/ooda-compiler" build --target x86_64-openooda "$pkg_entry" -o "dist/$pkg-openooda-x86_64" >/dev/null 2>&1 || true
+                  fi
+                  obin=""
+                  for rel in "dist/$pkg-openooda-x86_64" "bin/$pkg-openooda-x86_64"; do
+                    if [ -f "$rel" ] && [ -s "$rel" ]; then obin="$rel"; break; fi
+                  done
+                  if [ -n "$obin" ]; then
+                    cp -f "$WORK_ROOT/$pkg/$obin" "$OUT_ROOT/$pkg-openooda-x86_64"
+                    strip --strip-all "$OUT_ROOT/$pkg-openooda-x86_64" || true
+                    echo "built $pkg (openooda) -> $pkg-openooda-x86_64"
+                  else
+                    echo "error: no openooda binary produced for $pkg" >&2
+                    exit 1
+                  fi
+                  ;;
+                windows)
+                  if [ -f Makefile ] && grep -qE '^build-windows:' Makefile; then
+                    OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
+                      OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
+                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 OODA_LOCAL_ONLY=1 \
+                      env $RUNTIME_ENV make build-windows >/dev/null 2>&1 || true
+                  else
+                    mkdir -p dist
+                    OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
+                      OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
+                      OODA_RUNTIME_ROOT="$HOME/.openooda/bin" \
+                      OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 OODA_LOCAL_ONLY=1 \
+                      "$BOOTSTRAP/ooda-compiler" build --target x86_64-w64-mingw32 "$pkg_entry" -o "dist/$pkg-windows-x86_64.exe" >/dev/null 2>&1 || true
+                  fi
+                  wbin=""
+                  for rel in "dist/$pkg-windows-x86_64.exe" "bin/$pkg-windows-x86_64.exe" "dist/$pkg.exe" "bin/$pkg.exe"; do
+                    if [ -f "$rel" ] && [ -s "$rel" ]; then wbin="$rel"; break; fi
+                  done
+                  if [ -n "$wbin" ]; then
+                    cp -f "$WORK_ROOT/$pkg/$wbin" "$OUT_ROOT/$pkg-windows-x86_64.exe"
+                    echo "built $pkg (windows) -> $pkg-windows-x86_64.exe"
+                  else
+                    echo "error: no windows binary produced for $pkg" >&2
+                    exit 1
+                  fi
+                  ;;
+              esac
+            done
+            printf '%s %s %s %s %s %s\n' "$pkg" "$repo" "$built_sha" "$pkg_ver" "$pkg_caps" "$pkg_deps" >> /tmp/built.txt
             cd /
             rm -rf "$WORK_ROOT/$pkg" "$WORK_ROOT/ooda-compiler"
           done < /tmp/changed.txt
@@ -309,16 +405,34 @@ jobs:
           BOOTSTRAP="$HOME/.openooda/bootstrap"
           WORK_ROOT="$HOME/.openooda/build-work"
           OUT_ROOT="$HOME/.openooda/hub-out"
+          command -v ld.lld >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y lld; }
           TAG="$(gh api repos/$RELEASE_REPO/releases/latest -q .tag_name)"
           mkdir -p "$OUT_ROOT" /tmp/prev-out
           gh release download "$TAG" -R "$RELEASE_REPO" -D /tmp/prev-out --clobber
           cp -f "$OUT_ROOT"/* /tmp/prev-out/
           : > /tmp/keep-assets.txt
           while read -r pkg; do
-            asset="$pkg-linux-x86_64"
-            [ "$pkg" = "ooda-runtime" ] && asset="libooda-runtime.a"
-            [ "$pkg" = "ooda-standard" ] && asset="ooda-standard-linux-x86_64.tar.gz"
-            printf '%s\n' "$asset" >> /tmp/keep-assets.txt
+            tgts="linux"
+            for mf in catalog/layers/*/"$pkg"/manifest; do
+              if [ -f "$mf" ]; then
+                raw_t="$(sed -n 's/^targets=//p' "$mf" | head -1 | tr -d ' \r')"
+                [ -n "$raw_t" ] && tgts="$raw_t"
+                break
+              fi
+            done
+            IFS=',' read -r -a tarr <<< "$tgts"
+            for t in "${tarr[@]}"; do
+              case "$t" in
+                openooda) printf '%s-openooda-x86_64\n' "$pkg" >> /tmp/keep-assets.txt ;;
+                linux)
+                  asset="$pkg-linux-x86_64"
+                  [ "$pkg" = "ooda-runtime" ] && asset="libooda-runtime.a"
+                  [ "$pkg" = "ooda-standard" ] && asset="ooda-standard-linux-x86_64.tar.gz"
+                  printf '%s\n' "$asset" >> /tmp/keep-assets.txt
+                  ;;
+                windows) printf '%s-windows-x86_64.exe\n' "$pkg" >> /tmp/keep-assets.txt ;;
+              esac
+            done
           done < /tmp/pkgs.txt
           printf '%s\n' \
             "ooda-package-linux-x86_64.tar.gz" \
@@ -515,7 +629,8 @@ jobs:
           # descriptors, their digests and the signature are regenerated from
           # those rows rather than left to describe an older release.
           OODA_COMPILER="$HOME/.openooda/bin/ooda-compiler" OODA_RUNTIME_ROOT="$HOME/.openooda/bin" \
-            OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" make sync
+            OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
+            OO_LIST_AMBIENT_QUOTA=8589934592 OODA_NO_JAIL=1 make sync
           git add -A
           if git diff --cached --quiet; then echo "catalog unchanged"; else
             git commit -m "chore(catalog): sync-hub index, descriptors, ledger + sums [skip ci]"
