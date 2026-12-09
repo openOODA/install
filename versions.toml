@@ -1,6 +1,6 @@
-# Canonical 65-package shipped version ledger for the openOODA ecosystem.
+# Canonical 64-package shipped version ledger for the openOODA ecosystem.
 #
-# All 65 canonical packages publish to the single release hub at
+# All 64 canonical packages publish to the single release hub at
 # https://github.com/openOODA/install (releases/latest and tag hub, verified
 # against the master SHA256SUMS manifest). Entries below record the shipped
 # release tag per package across @core (openOODA-core), @system (openOODA-system),
@@ -56,13 +56,12 @@ ooda-theme = "v1.2.3"
 ooda-vault = "v0.8.1"
 ooda-web = "v0.8.5"
 
-# @apps — openOODA-apps (17)
+# @apps — openOODA-apps (16)
 ooda-calculator = "v0.4.1"
 ooda-calendar = "v0.1.4"
 ooda-camera = "v0.6.5"
 ooda-chat = "v0.5.1"
 ooda-clock = "v0.1.5"
-ooda-code = "v0.3.4"
 ooda-files = "v0.8.4"
 ooda-flasher = "v0.5.6"
 ooda-frame = "v0.2.0"

@@ -54,7 +54,7 @@ pub fn ins_default_pool(minimal: Bool) -> List[String] {
 }
 
 pub fn ins_desktop_pkgs() -> List[String] {
-    return ["ooda-terminal", "ooda-files", "ooda-camera", "ooda-code",
+    return ["ooda-terminal", "ooda-files", "ooda-camera",
         "ooda-settings", "ooda-vault", "ooda-dashboard"];
 }
 

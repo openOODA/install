@@ -114,7 +114,7 @@ for arg in "$@"; do
     --uninstall) DO_UNINSTALL=1;;
     --from-source=*) FROM_SOURCE=1; SOURCE_DIR="${arg#--from-source=}";;
     --from-source) FROM_SOURCE=1;;
-    --desktop) PKG_LIST+=(ooda-terminal ooda-files ooda-camera ooda-code ooda-settings ooda-vault ooda-dashboard);;
+    --desktop) PKG_LIST+=(ooda-terminal ooda-files ooda-camera ooda-settings ooda-vault ooda-dashboard);;
     --ai) PKG_LIST+=(ooda-inference);;
     --os) PKG_LIST+=(ooda-os ooda-flasher);;
     --minimal) MINIMAL=1;;
