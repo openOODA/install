@@ -225,6 +225,8 @@ jobs:
           WORK_ROOT="$HOME/.openooda/build-work"
           OUT_ROOT="$HOME/.openooda/hub-out"
           mkdir -p "$WORK_ROOT" "$OUT_ROOT"
+          command -v ld.lld >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y lld; }
+          command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1 || { sudo apt-get install -y mingw-w64; }
           : > /tmp/built.txt
           bin_candidates() {
             case "$1" in
@@ -363,7 +365,7 @@ jobs:
                     OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
                       OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
                       BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 OODA_LOCAL_ONLY=1 \
-                      env $RUNTIME_ENV make build-windows >/dev/null 2>&1 || true
+                      env $RUNTIME_ENV make build-windows > /tmp/win-build-$pkg.log 2>&1 || { echo "windows build failed for $pkg:"; tail -20 /tmp/win-build-$pkg.log; }
                   else
                     mkdir -p dist
                     OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
