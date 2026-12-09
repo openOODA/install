@@ -312,10 +312,10 @@ jobs:
                   if [ -n "$bin" ]; then
                     asset="$pkg-linux-x86_64"; [ "$pkg" = "ooda-runtime" ] && asset="libooda-runtime.a"
                     cp -f "$WORK_ROOT/$pkg/$bin" "$OUT_ROOT/$asset"
-                    if [ "$pkg" != "ooda-runtime" ]; then strip --strip-all "$OUT_ROOT/$asset"; fi
+                    if [ "$pkg" != "ooda-runtime" ]; then strip --strip-all "$OUT_ROOT/$asset" || true; fi
                     if [ "$pkg" = "ooda-runtime" ] && [ -f "$WORK_ROOT/$pkg/dist/ooda-runtime" ]; then
                       cp -f "$WORK_ROOT/$pkg/dist/ooda-runtime" "$OUT_ROOT/ooda-runtime-linux-x86_64"
-                      strip --strip-all "$OUT_ROOT/ooda-runtime-linux-x86_64"
+                      strip --strip-all "$OUT_ROOT/ooda-runtime-linux-x86_64" || true
                     fi
                     if [ "$pkg" = "ooda-runtime" ] && [ -s "$WORK_ROOT/$pkg/core/sec/cap/cap_table.oot" ]; then
                       cp -f "$WORK_ROOT/$pkg/core/sec/cap/cap_table.oot" "$OUT_ROOT/cap_table.oot"
