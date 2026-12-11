@@ -39,14 +39,20 @@ fn tf_test_parsing() -> Int {
         r_dry.val.action == "install";
     p = tf_expect(dry_ok, "--dry-run --yes parses", p);
     let pool: List[String] = ins_resolve_pkgs(r_dry.val);
-    let pool_ok: Bool = list_len(pool) == 12 && tf_has_pkg(pool, "ooda") &&
+    let pool_ok: Bool = list_len(pool) == 11 && tf_has_pkg(pool, "ooda") &&
         tf_has_pkg(pool, "ooda-compiler") && tf_has_pkg(pool, "ooda-runtime") &&
         tf_has_pkg(pool, "ooda-package") && tf_has_pkg(pool, "ooda-language") &&
         tf_has_pkg(pool, "ooda-verify") && tf_has_pkg(pool, "ooda-theme") &&
         tf_has_pkg(pool, "ooda-frame") && tf_has_pkg(pool, "ooda-software") &&
-        tf_has_pkg(pool, "ooda-2d") && tf_has_pkg(pool, "ooda-3d") &&
-        tf_has_pkg(pool, "ooda-connect");
-    p = tf_expect(pool_ok, "default pool has 12 canonical packages", p);
+        tf_has_pkg(pool, "ooda-tools") && tf_has_pkg(pool, "ooda-connect") &&
+        !tf_has_pkg(pool, "ooda-2d") && !tf_has_pkg(pool, "ooda-3d");
+    p = tf_expect(pool_ok, "default pool has 11 canonical packages", p);
+    let win_pool: List[String] = ins_default_pool_for(false, "windows");
+    let win_pool_ok: Bool = list_len(win_pool) == 9 && tf_has_pkg(win_pool, "ooda") &&
+        tf_has_pkg(win_pool, "ooda-package") && tf_has_pkg(win_pool, "ooda-tools") &&
+        !tf_has_pkg(win_pool, "ooda-2d") && !tf_has_pkg(win_pool, "ooda-3d") &&
+        !tf_has_pkg(win_pool, "ooda-compiler");
+    p = tf_expect(win_pool_ok, "windows default pool omits retired and compiler", p);
     let r_min: Result[InsOpts, String] = ins_parse_args(["--minimal", "--dry-run"]);
     let min_pool: List[String] = if r_min.is_ok() { ins_resolve_pkgs(r_min.val) } else { list_new() };
     let min_ok: Bool = r_min.is_ok() && r_min.val.minimal && list_len(min_pool) == 6 &&
@@ -132,10 +138,10 @@ fn tf_test_card_cache(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap) -> 
 pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, _env: &EnvCap,
     _args: List[String]) -> Result[Int, String] {
     let p: Int = tf_test_parsing() + tf_test_targets() + tf_test_card_cache(fs_r, fs_w, sys);
-    if p == 18 {
-        println("PASS: ooda-install functional suite (18/18 assertions)");
+    if p == 19 {
+        println("PASS: ooda-install functional suite (19/19 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install functional suite (" + p.to_string() + "/18 assertions)");
+    println("FAIL: ooda-install functional suite (" + p.to_string() + "/19 assertions)");
     return Ok(2);
 }

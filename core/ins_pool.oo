@@ -45,18 +45,24 @@ pub fn ins_clean_prefix(p: String) -> Bool {
     return true;
 }
 
-pub fn ins_default_pool(minimal: Bool) -> List[String] {
-    let mut out: List[String] = ["ooda", "ooda-compiler", "ooda-runtime", "ooda-package",
-        "ooda-language", "ooda-verify"];
-    if minimal { return out; }
-    let extra: List[String] = ["ooda-theme", "ooda-frame", "ooda-software", "ooda-2d",
-        "ooda-3d", "ooda-connect"];
-    let mut i: Int = 0;
-    while i < list_len(extra) {
-        out = list_push(out, list_get(extra, i));
-        i = i + 1;
+pub fn ins_default_pool_for(minimal: Bool, tgt: String) -> List[String] {
+    let mut out: List[String] = ["ooda", "ooda-runtime", "ooda-package", "ooda-language", "ooda-verify"];
+    if tgt != "windows" {
+        out = list_push(out, "ooda-compiler");
     }
+    if minimal { return out; }
+    out = list_push(out, "ooda-theme");
+    if tgt != "windows" {
+        out = list_push(out, "ooda-frame");
+    }
+    out = list_push(out, "ooda-software");
+    out = list_push(out, "ooda-tools");
+    out = list_push(out, "ooda-connect");
     return out;
+}
+
+pub fn ins_default_pool(minimal: Bool) -> List[String] {
+    return ins_default_pool_for(minimal, "linux");
 }
 
 pub fn ins_desktop_pkgs() -> List[String] {
@@ -81,15 +87,19 @@ fn ip_push_unique(dst0: List[String], src: List[String]) -> List[String] {
     return dst;
 }
 
-pub fn ins_resolve_pkgs(opts: InsOpts) -> List[String] {
+pub fn ins_resolve_pkgs_for(opts: InsOpts, tgt: String) -> List[String] {
     let mut out: List[String] = list_new();
     let has_explicit: Bool = list_len(opts.pkgs) > 0 || list_len(opts.groups) > 0;
     if !has_explicit || opts.minimal {
-        out = ip_push_unique(out, ins_default_pool(opts.minimal));
+        out = ip_push_unique(out, ins_default_pool_for(opts.minimal, tgt));
     }
     if opts.desktop { out = ip_push_unique(out, ins_desktop_pkgs()); }
     if opts.ai { out = ip_push_unique(out, ["ooda-inference"]); }
     if opts.os_flag { out = ip_push_unique(out, ["ooda-os", "ooda-flasher"]); }
     out = ip_push_unique(out, opts.pkgs);
     return out;
+}
+
+pub fn ins_resolve_pkgs(opts: InsOpts) -> List[String] {
+    return ins_resolve_pkgs_for(opts, "linux");
 }

@@ -10,6 +10,7 @@
 import "core/ins_args.oo";
 import "core/ins_exec.oo";
 import "core/sign/minisign.oo";
+import "ooda-standard/fs/process/process.oo";
 
 fn ci_print_card() -> Void {
     println("OOCARD1");
@@ -57,8 +58,8 @@ fn ci_version(fs_r: &FsReadCap, env: &EnvCap) -> String {
     return "2.13.0";
 }
 
-pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
-    args: List[String]) -> Result[Int, String] {
+pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap) -> Result[Int, String] {
+    let args: List[String] = process_args(sys);
     let pr: Result[InsOpts, String] = ins_parse_args(args);
     if pr.is_err() {
         println("ooda-install: " + pr.err);

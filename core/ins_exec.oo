@@ -163,7 +163,7 @@ pub fn ins_run(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvC
     let pr: Result[String, String] = ins_resolve_prefix_for(env, opts.prefix, tgt);
     if pr.is_err() { return Err(pr.err); }
     let prefix: String = pr.val;
-    let pkgs: List[String] = ins_resolve_pkgs(opts);
+    let pkgs: List[String] = ins_resolve_pkgs_for(opts, tgt);
     let mode: String = if opts.dry_run { "dry-run" } else { "install" };
     println("openOODA installer (" + mode + ") target=" + tgt + " prefix=" + prefix +
         " packages=" + list_len(pkgs).to_string());
