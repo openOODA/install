@@ -1,0 +1,156 @@
+// # RFC 7693 BLAKE2b-512 Hash
+//
+// Logline: Pure OODA implementation of unkeyed RFC 7693 BLAKE2b-512 for prehashed Minisign signatures.
+//
+// Setup: Pure data module using W64 arithmetic from ooda-standard sha512_core; zero ambient capabilities.
+//
+// Beats:
+//   1. Provide RFC 7693 initialization vector IV[0..7] and message-schedule SIGMA permutation table.
+//   2. Execute the 12-round BLAKE2b G mixing quarter-rounds and 128-byte block compression over List[Int] state.
+//   3. Export ins_blake2b_512_hex(msg) returning a 128-char lowercase hexadecimal digest.
+
+import "ooda-standard/core/encoding/hex.oo";
+import "ooda-standard/sec/hash/sha512_core/types.oo";
+import "ooda-standard/sec/hash/sha512_core/s5.oo";
+
+fn b2b_iv(i: Int) -> W64 {
+    if i == 0 { return W64 { hi: 1779033703, lo: 4089235720 }; }
+    if i == 1 { return W64 { hi: 3144134277, lo: 2227873595 }; }
+    if i == 2 { return W64 { hi: 1013904242, lo: 4271175723 }; }
+    if i == 3 { return W64 { hi: 2773480762, lo: 1595750129 }; }
+    if i == 4 { return W64 { hi: 1359893119, lo: 2917565137 }; }
+    if i == 5 { return W64 { hi: 2600822924, lo: 725511199 }; }
+    if i == 6 { return W64 { hi: 528734635, lo: 4215389547 }; }
+    return W64 { hi: 1541459225, lo: 327033209 };
+}
+
+fn b2b_sig(r: Int, k: Int) -> Int {
+    let row: Int = r % 10;
+    let mut s: String = "0123456789abcdef";
+    if row == 1 { s = "ea489fd61c02b753"; }
+    else if row == 2 { s = "b8c052fdae367194"; }
+    else if row == 3 { s = "7931dcbe265a40f8"; }
+    else if row == 4 { s = "905724afe1bc683d"; }
+    else if row == 5 { s = "2c6a0b834d75fe19"; }
+    else if row == 6 { s = "c51fed4a0763928b"; }
+    else if row == 7 { s = "db7ec13950f4862a"; }
+    else if row == 8 { s = "6fe9b308c2d714a5"; }
+    else if row == 9 { s = "a2847615fb9e3cd0"; }
+    return s5_nib(byte_at(s, k));
+}
+
+fn b2b_g(st: List[Int], a: Int, b: Int, c: Int, d: Int, mi: Int, mj: Int) -> List[Int] {
+    let mut va: W64 = W64 { hi: list_get(&st, a * 2), lo: list_get(&st, a * 2 + 1) };
+    let mut vb: W64 = W64 { hi: list_get(&st, b * 2), lo: list_get(&st, b * 2 + 1) };
+    let mut vc: W64 = W64 { hi: list_get(&st, c * 2), lo: list_get(&st, c * 2 + 1) };
+    let mut vd: W64 = W64 { hi: list_get(&st, d * 2), lo: list_get(&st, d * 2 + 1) };
+    let mut v: List[Int] = st;
+    va = s5_add(s5_add(va, vb), W64 { hi: list_get(&v, 32 + mi * 2), lo: list_get(&v, 32 + mi * 2 + 1) });
+    vd = s5_rotr(s5_xor(vd, va), 32);
+    vc = s5_add(vc, vd);
+    vb = s5_rotr(s5_xor(vb, vc), 24);
+    va = s5_add(s5_add(va, vb), W64 { hi: list_get(&v, 32 + mj * 2), lo: list_get(&v, 32 + mj * 2 + 1) });
+    vd = s5_rotr(s5_xor(vd, va), 16);
+    vc = s5_add(vc, vd);
+    vb = s5_rotr(s5_xor(vb, vc), 63);
+    v = list_set(list_set(v, a * 2, va.hi), a * 2 + 1, va.lo);
+    v = list_set(list_set(v, b * 2, vb.hi), b * 2 + 1, vb.lo);
+    v = list_set(list_set(v, c * 2, vc.hi), c * 2 + 1, vc.lo);
+    v = list_set(list_set(v, d * 2, vd.hi), d * 2 + 1, vd.lo);
+    return v;
+}
+
+fn b2b_round(st: List[Int], r: Int) -> List[Int] {
+    let mut v: List[Int] = b2b_g(st, 0, 4, 8, 12, b2b_sig(r, 0), b2b_sig(r, 1));
+    v = b2b_g(v, 1, 5, 9, 13, b2b_sig(r, 2), b2b_sig(r, 3));
+    v = b2b_g(v, 2, 6, 10, 14, b2b_sig(r, 4), b2b_sig(r, 5));
+    v = b2b_g(v, 3, 7, 11, 15, b2b_sig(r, 6), b2b_sig(r, 7));
+    v = b2b_g(v, 0, 5, 10, 15, b2b_sig(r, 8), b2b_sig(r, 9));
+    v = b2b_g(v, 1, 6, 11, 12, b2b_sig(r, 10), b2b_sig(r, 11));
+    v = b2b_g(v, 2, 7, 8, 13, b2b_sig(r, 12), b2b_sig(r, 13));
+    return b2b_g(v, 3, 4, 9, 14, b2b_sig(r, 14), b2b_sig(r, 15));
+}
+
+fn b2b_append_msg(st: List[Int], msg: String, base: Int, n: Int) -> List[Int] {
+    let mut v: List[Int] = st;
+    let mut i: Int = 0;
+    while i < 16 {
+        let off: Int = base + i * 8;
+        let b0: Int = if off < n { byte_at(msg, off) } else { 0 };
+        let b1: Int = if off + 1 < n { byte_at(msg, off + 1) } else { 0 };
+        let b2: Int = if off + 2 < n { byte_at(msg, off + 2) } else { 0 };
+        let b3: Int = if off + 3 < n { byte_at(msg, off + 3) } else { 0 };
+        let b4: Int = if off + 4 < n { byte_at(msg, off + 4) } else { 0 };
+        let b5: Int = if off + 5 < n { byte_at(msg, off + 5) } else { 0 };
+        let b6: Int = if off + 6 < n { byte_at(msg, off + 6) } else { 0 };
+        let b7: Int = if off + 7 < n { byte_at(msg, off + 7) } else { 0 };
+        v = list_push(v, b4 | (b5 << 8) | (b6 << 16) | (b7 << 24));
+        v = list_push(v, b0 | (b1 << 8) | (b2 << 16) | (b3 << 24));
+        i = i + 1;
+    }
+    return v;
+}
+
+fn b2b_compress(h: List[Int], msg: String, base: Int, n: Int, t: Int, is_last: Bool) -> List[Int] {
+    let mut st: List[Int] = list_new();
+    let mut i: Int = 0;
+    while i < 16 {
+        st = list_push(st, list_get(&h, i));
+        i = i + 1;
+    }
+    i = 0;
+    while i < 8 {
+        let iv: W64 = b2b_iv(i);
+        st = list_push(list_push(st, iv.hi), iv.lo);
+        i = i + 1;
+    }
+    st = list_set(st, 24, s5_xor_i(list_get(&st, 24), s5_mask(t >> 32)));
+    st = list_set(st, 25, s5_xor_i(list_get(&st, 25), s5_mask(t)));
+    if is_last {
+        st = list_set(st, 28, s5_xor_i(list_get(&st, 28), 4294967295));
+        st = list_set(st, 29, s5_xor_i(list_get(&st, 29), 4294967295));
+    }
+    st = b2b_append_msg(st, msg, base, n);
+    let mut r: Int = 0;
+    while r < 12 {
+        st = b2b_round(st, r);
+        r = r + 1;
+    }
+    let mut out: List[Int] = list_new();
+    i = 0;
+    while i < 16 {
+        out = list_push(out, s5_xor_i(s5_xor_i(list_get(&h, i), list_get(&st, i)), list_get(&st, i + 16)));
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn ins_blake2b_512_hex(msg: String) -> String {
+    let mut h: List[Int] = list_new();
+    let mut i: Int = 0;
+    while i < 8 {
+        let iv: W64 = b2b_iv(i);
+        let lo: Int = if i == 0 { s5_xor_i(iv.lo, 16842816) } else { iv.lo };
+        h = list_push(list_push(h, iv.hi), lo);
+        i = i + 1;
+    }
+    let n: Int = bytes_len(msg);
+    let mut pos: Int = 0;
+    while pos + 128 < n {
+        h = b2b_compress(h, msg, pos, n, pos + 128, false);
+        pos = pos + 128;
+    }
+    h = b2b_compress(h, msg, pos, n, n, true);
+    let mut hex_out: String = "";
+    i = 0;
+    while i < 8 {
+        let lo: Int = list_get(&h, i * 2 + 1);
+        let hi: Int = list_get(&h, i * 2);
+        hex_out = hex_out + hex_byte_to_str(lo & 255, false) + hex_byte_to_str((lo >> 8) & 255, false);
+        hex_out = hex_out + hex_byte_to_str((lo >> 16) & 255, false) + hex_byte_to_str((lo >> 24) & 255, false);
+        hex_out = hex_out + hex_byte_to_str(hi & 255, false) + hex_byte_to_str((hi >> 8) & 255, false);
+        hex_out = hex_out + hex_byte_to_str((hi >> 16) & 255, false) + hex_byte_to_str((hi >> 24) & 255, false);
+        i = i + 1;
+    }
+    return hex_out;
+}

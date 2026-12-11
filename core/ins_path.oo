@@ -1,0 +1,58 @@
+// # Idempotent PATH & Shell Environment Wiring
+//
+// Logline: Adds <prefix>/bin to POSIX/fish startup profiles idempotently or prints Win64 instructions.
+// Setup: Explicit FsReadCap/FsWriteCap/EnvCap; skips all writes when --no-path or --dry-run is active.
+// Beats:
+//   1. ip_append_if_missing appends OPENOODA_HOME and PATH lines only when absent.
+//   2. ins_wire_path updates ~/.profile (and existing .bashrc/.zshrc/fish) or prints Win64 PATH hint.
+
+import "core/ins_plat.oo";
+
+fn ip_append_if_missing(fs_r: &FsReadCap, fs_w: &FsWriteCap, path: String, needle: String,
+    block: String) -> Result[Bool, String] {
+    let mut cur: String = "";
+    if path_exists(fs_r, path) {
+        let rd: Result[String, String] = read_file(fs_r, path);
+        if rd.is_err() { return Err("cannot read " + path); }
+        cur = rd.val;
+        if str_contains(cur, needle) { return Ok(false); }
+    }
+    let sep: String = if cur != "" && !str_ends_with(cur, "\n") { "\n" } else { "" };
+    let wr: Result[Void, String] = write_file(fs_w, path, cur + sep + block);
+    if wr.is_err() { return Err("cannot write " + path); }
+    return Ok(true);
+}
+
+pub fn ins_wire_path(fs_r: &FsReadCap, fs_w: &FsWriteCap, env: &EnvCap, prefix: String,
+    is_win: Bool, no_path: Bool, dry_run: Bool) -> Result[String, String] {
+    if no_path || dry_run {
+        let why: String = if no_path { "disabled (--no-path)" } else { "skipped (dry-run)" };
+        println("  path: " + why);
+        return Ok("skipped");
+    }
+    if is_win {
+        println("  path (PowerShell): $env:Path = \"" + prefix + "\\bin;$env:Path\"");
+        return Ok("windows-hint");
+    }
+    let hm_r: Result[String, String] = env_get(env, "HOME");
+    if hm_r.is_err() || hm_r.val == "" { return Ok("no-home"); }
+    let home: String = hm_r.val;
+    let needle: String = prefix + "/bin";
+    let block: String = "# openOODA\nexport OPENOODA_HOME=\"" + prefix +
+        "\"\nexport PATH=\"" + needle + ":$PATH\"\n";
+    let _p1: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, home + "/.profile", needle, block);
+    if path_exists(fs_r, home + "/.bashrc") {
+        let _p2: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, home + "/.bashrc", needle, block);
+    }
+    if path_exists(fs_r, home + "/.zshrc") {
+        let _p3: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, home + "/.zshrc", needle, block);
+    }
+    if ooda_fs_is_dir(fs_r, home + "/.config/fish") {
+        let _mk: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, home + "/.config/fish/conf.d");
+        let fconf: String = home + "/.config/fish/conf.d/openooda.fish";
+        let _pf: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, fconf, needle,
+            "fish_add_path \"" + needle + "\"\n");
+    }
+    println("  path: wired " + needle);
+    return Ok("wired");
+}

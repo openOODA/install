@@ -8,7 +8,6 @@
 //   3. Merge fresh staged hashes with still-live canonical hub entries and update catalog/SHA256SUMS.
 
 import "ooda-standard/sec/hash/sha256.oo";
-import "ooda-standard/sec/mac/hmac.oo";
 import "core/publish/pub_targets.oo";
 
 pub fn pub_is_archived_asset(name: String) -> Bool {
@@ -145,8 +144,8 @@ fn ps_sign_asset(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &En
         }
         return Ok(());
     }
-    let sig: String = hmac_sha256("ooda-local-pm", body) + "\n";
-    return write_file(fs_w, stage + "/" + nm + ".sig", sig);
+    let _b: String = body;
+    return Err("missing OO_MINISIGN_KEY (refuse unsigned publish of " + nm + ")");
 }
 
 pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,

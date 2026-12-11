@@ -15,6 +15,8 @@ pub struct InsOpts {
     desktop: Bool,
     ai: Bool,
     os_flag: Bool,
+    no_path: Bool,
+    require_minisig: Bool,
     target: String,
     prefix: String,
     pkgs: List[String],
@@ -23,6 +25,10 @@ pub struct InsOpts {
 
 pub fn ins_valid_target(t: String) -> Bool {
     return t == "linux" || t == "windows" || t == "openooda";
+}
+
+pub fn ins_valid_profile(p: String) -> Bool {
+    return p == "minimal" || p == "desktop" || p == "ai" || p == "os";
 }
 
 pub fn ins_clean_name(s: String) -> Bool {

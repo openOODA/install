@@ -10,6 +10,8 @@
 
 import "core/ins_args.oo";
 import "core/ins_sha.oo";
+import "core/ins_bundle.oo";
+import "core/sign/minisign.oo";
 
 fn tr_expect(cond: Bool, label: String, p: Int) -> Int {
     if cond {
@@ -74,15 +76,27 @@ fn tr_refuse_flags() -> Int {
         "dangling --target refused", p);
     p = tr_expect(ins_parse_args(["--target=darwin"]).is_err(),
         "unsupported --target=darwin refused", p);
+    p = tr_expect(ins_parse_args(["--profile", "bogus"]).is_err(),
+        "unknown --profile refused", p);
+    p = tr_expect(ins_parse_args(["--profile"]).is_err(),
+        "dangling --profile refused", p);
+    p = tr_expect(ib_check_tar_list("../etc/passwd\n").is_err(),
+        "tar traversal .. refused", p);
+    p = tr_expect(ib_check_tar_list("/etc/passwd\n").is_err(),
+        "tar absolute path refused", p);
+    p = tr_expect(ib_check_tar_list("").is_err(),
+        "empty tar listing refused", p);
+    p = tr_expect(!ins_minisign_verify_any(ins_minisign_pinned_keys(), "forged", "bad\n"),
+        "forged minisign blob refused", p);
     return p;
 }
 
 pub fn main(_args: List[String]) -> Result[Int, String] {
     let p: Int = tr_refuse_paths() + tr_refuse_sha() + tr_refuse_flags();
-    if p == 20 {
-        println("PASS: ooda-install refusal suite (20/20 assertions)");
+    if p == 26 {
+        println("PASS: ooda-install refusal suite (26/26 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/20 assertions)");
+    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/26 assertions)");
     return Ok(2);
 }

@@ -1,12 +1,11 @@
 name=ooda-install
-version=2.12.1
+version=2.13.0
 layer=core
 targets=openooda,linux,windows
 category=IN
-tags=install,bootstrap,sha256,verify,cards,cli
-upstream=install.sh
+tags=install,bootstrap,minisign,sha256,verify,cards,cli
 status=shipped
-description=Pure-.oo openOODA bootstrap installer, SHA-256 verifier, and capability card cacher
+description=Pure-.oo openOODA bootstrap installer, minisign/SHA-256 verifier, and card cacher
 caps=FsRead,FsWrite,Process,Env
 deps=ooda-standard
 entry=cli/main.oo

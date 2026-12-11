@@ -1,0 +1,83 @@
+// # Safe Bundle Download, SHA-256 Gate & Traversal-Free Archive Unpack
+//
+// Logline: Fetches .tar.gz bundles, verifies SHA-256, rejects path traversal, and unpacks cleanly.
+// Setup: Explicit FsReadCap/FsWriteCap/ProcessCap; fails closed on traversal (..), absolute paths, or bad sums.
+// Beats:
+//   1. ib_member_bad and ib_check_tar_list inspect tar -tzf listings before extraction.
+//   2. ins_install_bundle downloads, SHA-256 verifies, pre-flights tar entries, and unpacks.
+
+import "core/ins_sha.oo";
+import "core/ins_plat.oo";
+
+pub fn ib_member_bad(m: String) -> Bool {
+    if m == "" { return false; }
+    if str_starts_with(m, "/") || str_starts_with(m, "\\") { return true; }
+    if str_contains(m, "..") || str_contains(m, "\\") { return true; }
+    return false;
+}
+
+pub fn ib_check_tar_list(raw: String) -> Result[Void, String] {
+    let lines: List[String] = str_split(str_trim(raw), "\n");
+    if list_len(lines) == 0 || (list_len(lines) == 1 && str_trim(list_get(lines, 0)) == "") {
+        return Err("empty archive listing");
+    }
+    let mut i: Int = 0;
+    while i < list_len(lines) {
+        let m: String = str_trim(list_get(lines, i));
+        if ib_member_bad(m) {
+            return Err("refused unsafe archive member: " + m);
+        }
+        i = i + 1;
+    }
+    return Ok(());
+}
+
+pub fn ins_install_bundle(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, prefix: String,
+    asset: String, dest_dir: String, sums: String, is_win: Bool, dry_run: Bool) -> Result[String, String] {
+    if dry_run {
+        println("  [dry-run] bundle " + asset + " -> " + dest_dir);
+        return Ok("dry-run");
+    }
+    let exp_r: Result[String, String] = ins_sums_lookup(sums, asset);
+    if exp_r.is_err() { return Err(exp_r.err); }
+    let tmp: String = prefix + "/bin/" + asset + ".tmp";
+    let url: String = "https://github.com/openOODA/install/releases/latest/download/" + asset;
+    let curl_bin: String = if is_win { "curl.exe" } else { "curl" };
+    let dl: Result[Int, String] = sys_exec_wait(sys, curl_bin,
+        ["-fsSL", "--max-time", "180", "-o", tmp, url]);
+    if dl.is_err() || dl.val != 0 {
+        let _rm0: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+        return Err("bundle download failed: " + asset);
+    }
+    let rd: Result[String, String] = read_file(fs_r, tmp);
+    if rd.is_err() {
+        let _rm1: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+        return Err("cannot read bundle: " + asset);
+    }
+    let vr: Result[String, String] = ins_sha256_verify(exp_r.val, rd.val);
+    if vr.is_err() {
+        let _rm2: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+        return Err(vr.err);
+    }
+    let tar_bin: String = if is_win { "tar.exe" } else { "tar" };
+    let lst: Result[String, String] = sys_exec(sys, tar_bin, "-tzf", tmp);
+    if lst.is_err() {
+        let _rm3: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+        return Err("bundle inspect failed: " + asset);
+    }
+    let chk: Result[Void, String] = ib_check_tar_list(lst.val);
+    if chk.is_err() {
+        let _rm4: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+        return Err(chk.err);
+    }
+    let mk: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, dest_dir);
+    if mk.is_err() {
+        let _rm5: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+        return Err(mk.err);
+    }
+    let ex: Result[Int, String] = sys_exec_wait(sys, tar_bin, ["-xzf", tmp, "-C", dest_dir]);
+    let _rm6: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
+    if ex.is_err() || ex.val != 0 { return Err("bundle unpack failed: " + asset); }
+    println("  ok bundle " + asset + " -> " + dest_dir);
+    return Ok(vr.val);
+}

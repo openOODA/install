@@ -9,13 +9,14 @@
 
 import "core/ins_args.oo";
 import "core/ins_exec.oo";
+import "core/sign/minisign.oo";
 
 fn ci_print_card() -> Void {
     println("OOCARD1");
     println("name=ooda-install");
-    println("tagline=Pure-.oo openOODA bootstrap installer, SHA-256 verifier, and capability card cacher");
-    println("intents=install,bootstrap,sha256,verify,cards,cli");
-    println("verbs=install,about,selftest-sha");
+    println("tagline=Pure-.oo openOODA bootstrap installer, minisign/SHA-256 verifier, and card cacher");
+    println("intents=install,bootstrap,minisign,sha256,verify,cards,cli");
+    println("verbs=install,about,selftest-sha,selftest-sig");
     println("caps=FsRead,FsWrite,Process,Env");
     println("connects=ooda-standard,ooda-package,ooda-verify,ooda-connect");
     println("example=ooda-install --dry-run --yes");
@@ -34,11 +35,15 @@ fn ci_print_help() -> Void {
     println("  --desktop           add core desktop apps");
     println("  --ai                add ooda-inference");
     println("  --os                add ooda-os and ooda-flasher");
+    println("  --profile <name>    preset profile (minimal|desktop|ai|os)");
     println("  --prefix <dir>      install into <dir> (default: ~/.openooda or %USERPROFILE%\\.openooda)");
     println("  --target <os>       target OS asset layout (linux|windows|openooda; default: auto)");
     println("  --pkg <name>        install a specific package (repeatable)");
     println("  --group <name>      install a package group (repeatable)");
+    println("  --no-path           skip shell PATH wiring");
+    println("  --require-minisig   require hub SHA256SUMS minisign signature");
     println("  --selftest-sha      prove SHA-256 gate refuses malformed/forged digests");
+    println("  --selftest-sig      prove minisign gate refuses forged/wrong-key blobs");
 }
 
 fn ci_version(fs_r: &FsReadCap, env: &EnvCap) -> String {
@@ -49,7 +54,7 @@ fn ci_version(fs_r: &FsReadCap, env: &EnvCap) -> String {
     }
     let lr: Result[String, String] = read_file(fs_r, "VERSION");
     if lr.is_ok() && str_trim(lr.val) != "" { return str_trim(lr.val); }
-    return "2.12.1";
+    return "2.13.0";
 }
 
 pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
@@ -79,6 +84,15 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
             return Ok(1);
         }
         println("ok " + sr.val);
+        return Ok(0);
+    }
+    if opts.action == "selftest-sig" {
+        let sg: Result[String, String] = ins_selftest_sig();
+        if sg.is_err() {
+            println("FAIL: " + sg.err);
+            return Ok(1);
+        }
+        println("ok " + sg.val);
         return Ok(0);
     }
     let rr: Result[Int, String] = ins_run(fs_r, fs_w, sys, env, opts);

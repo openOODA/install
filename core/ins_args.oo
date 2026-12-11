@@ -65,6 +65,17 @@ fn ia_parse_kv(args: List[String], i: Int, a: String, o0: InsOpts) -> Result[Int
         if !ins_valid_target(v) { return Err("invalid --target: " + v); }
         return Ok(0);
     }
+    if a == "--profile" {
+        let vr: Result[String, String] = ia_take_val(args, i, "--profile");
+        if vr.is_err() { return Err(vr.err); }
+        if !ins_valid_profile(vr.val) { return Err("invalid --profile: " + vr.val); }
+        return Ok(1);
+    }
+    if str_starts_with(a, "--profile=") {
+        let v: String = str_slice(a, 10, chars_len(a));
+        if !ins_valid_profile(v) { return Err("invalid --profile: " + v); }
+        return Ok(0);
+    }
     let _u: String = o0.action;
     return Err("unknown option: " + a);
 }
@@ -81,13 +92,21 @@ fn ia_apply_kv(a: String, val: String, o0: InsOpts) -> InsOpts {
     }
     if a == "--target" { o.target = val; }
     if str_starts_with(a, "--target=") { o.target = str_slice(a, 9, chars_len(a)); }
+    let prof: String = if a == "--profile" { val }
+        else if str_starts_with(a, "--profile=") { str_slice(a, 10, chars_len(a)) }
+        else { "" };
+    if prof == "minimal" { o.minimal = true; }
+    if prof == "desktop" { o.desktop = true; }
+    if prof == "ai" { o.ai = true; }
+    if prof == "os" { o.os_flag = true; }
     return o;
 }
 
 pub fn ins_parse_args(args: List[String]) -> Result[InsOpts, String] {
     let mut o: InsOpts = InsOpts {
         action: "install", dry_run: false, yes: false, minimal: false,
-        desktop: false, ai: false, os_flag: false, target: "", prefix: "",
+        desktop: false, ai: false, os_flag: false, no_path: false,
+        require_minisig: false, target: "", prefix: "",
         pkgs: list_new(), groups: list_new()
     };
     let n: Int = list_len(args);
@@ -114,6 +133,10 @@ pub fn ins_parse_args(args: List[String]) -> Result[InsOpts, String] {
             o.action = "selftest-sha";
             return Ok(o);
         }
+        if a == "--selftest-sig" {
+            o.action = "selftest-sig";
+            return Ok(o);
+        }
         if a == "--dry-run" {
             o.dry_run = true;
             continue;
@@ -136,6 +159,14 @@ pub fn ins_parse_args(args: List[String]) -> Result[InsOpts, String] {
         }
         if a == "--os" {
             o.os_flag = true;
+            continue;
+        }
+        if a == "--no-path" {
+            o.no_path = true;
+            continue;
+        }
+        if a == "--require-minisig" {
+            o.require_minisig = true;
             continue;
         }
         let kv: Result[Int, String] = ia_parse_kv(args, i, a, o);

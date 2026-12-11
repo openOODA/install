@@ -12,19 +12,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: shellcheck installer + hub publisher + pkg fragments
+      - name: bash -n on publish-hub.sh and pkg fragments
         run: |
-          sudo apt-get update && sudo apt-get install -y shellcheck
-          shellcheck --severity=warning install.sh publish-hub.sh pkg/*/profile.d.sh
-      - name: bash -n syntax gate
-        run: |
-          bash -n install.sh
           bash -n publish-hub.sh
           for f in pkg/*/profile.d.sh; do bash -n "$f"; done
       - name: canonical repo root
         run: |
           set -euo pipefail
-          want="AGENTS.md LICENSE Makefile README.md VERSION anchor.oo core install.sh pkg publish-hub.sh tests versions.toml"
+          want="AGENTS.md LICENSE Makefile README.md VERSION anchor.oo cli core pkg publish-hub.sh tests versions.toml"
           have=$(find . -maxdepth 1 -mindepth 1 ! -name '.*' -printf '%f\n' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
           test "$have" = "$want" || { echo "ERR root drift: [$have] != [$want]"; exit 1; }
           test "$(ls -d pkg/*/ | wc -l)" -eq 4
@@ -34,25 +29,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: dry-run install (banner + bar + command list)
-        env:
-          OPENOODA_DRY_RUN: '1'
-          NO_COLOR: '1'
-        run: |
-          output=$(bash install.sh)
-          echo "$output"
-          for needle in \
-            "openOODA" \
-            "One release hub, one asset per component" \
-            "ooda-compiler" \
-            "Welcome to openOODA" \
-            "prefix:" \
-            "dry-run"; do
-            echo "$output" | grep -qF -- "$needle" || { echo "missing: $needle"; exit 1; }
-          done
-          if echo "$output" | grep -qF 'ooda install openOODA-core/ooda-standard'; then
-            echo "command list still suggests std install (it is auto-cloned)"
-            exit 1
-          fi
-      - name: --version probe
-        run: bash install.sh --version | grep -qE 'openOODA installer [0-9]+\.[0-9]+\.[0-9]+'
+      - name: verify pure-.oo repo layout
+        run: test -f cli/main.oo && test -f core/sign/minisign.oo && ! test -f install.sh

@@ -11,6 +11,8 @@
 
 import "core/ins_args.oo";
 import "core/ins_exec.oo";
+import "core/ins_bundle.oo";
+import "core/sign/minisign.oo";
 
 fn tf_expect(cond: Bool, label: String, p: Int) -> Int {
     if cond {
@@ -61,6 +63,12 @@ fn tf_test_parsing() -> Int {
     p = tf_expect(r_card.is_ok() && r_card.val.action == "about-card", "about --card parses", p);
     let r_st: Result[InsOpts, String] = ins_parse_args(["--selftest-sha"]);
     p = tf_expect(r_st.is_ok() && r_st.val.action == "selftest-sha", "--selftest-sha parses", p);
+    let r_sg: Result[InsOpts, String] = ins_parse_args(["--selftest-sig"]);
+    p = tf_expect(r_sg.is_ok() && r_sg.val.action == "selftest-sig", "--selftest-sig parses", p);
+    let r_prof: Result[InsOpts, String] = ins_parse_args(["--profile", "desktop", "--no-path",
+        "--require-minisig"]);
+    p = tf_expect(r_prof.is_ok() && r_prof.val.desktop && r_prof.val.no_path &&
+        r_prof.val.require_minisig, "--profile desktop --no-path --require-minisig", p);
     return p;
 }
 
@@ -88,6 +96,10 @@ fn tf_test_card_cache(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap) -> 
     let mut p: Int = 0;
     let st: Result[String, String] = ins_selftest_sha();
     p = tf_expect(st.is_ok(), "ins_selftest_sha passes", p);
+    let sg: Result[String, String] = ins_selftest_sig();
+    p = tf_expect(sg.is_ok(), "ins_selftest_sig passes", p);
+    let tb: Result[Void, String] = ib_check_tar_list("AGENTS.md\ncards/ooda.md\ncore/anchor.oo\n");
+    p = tf_expect(tb.is_ok(), "ib_check_tar_list accepts safe tar entries", p);
     let td: String = "/tmp/oo-ins-fn-test";
     let cards: String = td + "/nested/cards";
     let mk: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, cards);
@@ -120,10 +132,10 @@ fn tf_test_card_cache(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap) -> 
 pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, _env: &EnvCap,
     _args: List[String]) -> Result[Int, String] {
     let p: Int = tf_test_parsing() + tf_test_targets() + tf_test_card_cache(fs_r, fs_w, sys);
-    if p == 14 {
-        println("PASS: ooda-install functional suite (14/14 assertions)");
+    if p == 18 {
+        println("PASS: ooda-install functional suite (18/18 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install functional suite (" + p.to_string() + "/14 assertions)");
+    println("FAIL: ooda-install functional suite (" + p.to_string() + "/18 assertions)");
     return Ok(2);
 }

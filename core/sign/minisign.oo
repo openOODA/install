@@ -1,0 +1,142 @@
+// # Pure-OODA Minisign Verifier and Key Pinning
+//
+// Logline: Verify Minisign Ed and ED (BLAKE2b-512) signatures in-process using Ed25519 without external binaries.
+// Setup: Pure crypto verifier module; zero Fs/Process/Net caps; pins openOODA hub registry key 277FA16619093695.
+// Beats:
+//   1. Decode Minisign .pub keys and 4-line .minisig blobs with strict byte lengths and key ID matching.
+//   2. Support both legacy Ed (raw message) and prehashed ED (BLAKE2b-512 digest) plus trusted comment signatures.
+//   3. Export ins_minisign_pinned_keys, ins_minisign_verify_any, and ins_selftest_sig.
+
+import "ooda-standard/core/encoding/base64/base64.oo";
+import "ooda-standard/core/encoding/hex/hex.oo";
+import "ooda-standard/sec/asymmetric/ecc/ed25519/ed25519.oo";
+import "core/sign/blake2b.oo";
+
+fn ms_strip_cr(s: String) -> String {
+    let n: Int = bytes_len(s);
+    if n > 0 && byte_at(s, n - 1) == 13 {
+        return byte_slice(s, 0, n - 1);
+    }
+    return s;
+}
+
+fn ms_parse_pub(pub_text: String) -> Result[String, String] {
+    let raw_lines: List[String] = str_split(pub_text, "\n");
+    let mut lines: List[String] = list_new();
+    let mut i: Int = 0;
+    while i < list_len(&raw_lines) {
+        let ln: String = str_trim(ms_strip_cr(list_get(&raw_lines, i)));
+        if ln != "" { lines = list_push(lines, ln); }
+        i = i + 1;
+    }
+    let mut b64: String = "";
+    if list_len(&lines) == 1 {
+        b64 = list_get(&lines, 0);
+    } else if list_len(&lines) == 2 && str_starts_with(list_get(&lines, 0), "untrusted comment:") {
+        b64 = list_get(&lines, 1);
+    } else {
+        return Err("bad pubkey format");
+    }
+    if chars_len(b64) != 56 { return Err("bad pubkey len"); }
+    let dec: Result[String, String] = base64_decode(b64);
+    if dec.is_err() { return Err("bad pubkey b64"); }
+    let raw: String = match dec { Ok(s) => s, Err(_) => "" };
+    if bytes_len(raw) != 42 || byte_at(raw, 0) != 69 || byte_at(raw, 1) != 100 {
+        return Err("bad pubkey header");
+    }
+    return Ok(hex_encode(byte_slice(raw, 2, 10)) + "|" + hex_encode(byte_slice(raw, 10, 42)));
+}
+
+fn ms_verify_global(pk_hex: String, sig_raw: String, tc_line: String, gsig_b64: String) -> Bool {
+    if !str_starts_with(tc_line, "trusted comment: ") { return false; }
+    let tc_text: String = byte_slice(tc_line, 17, bytes_len(tc_line));
+    let gb: String = str_trim(gsig_b64);
+    if chars_len(gb) != 88 { return false; }
+    let gdec: Result[String, String] = base64_decode(gb);
+    if gdec.is_err() { return false; }
+    let graw: String = match gdec { Ok(s) => s, Err(_) => "" };
+    if bytes_len(graw) != 64 { return false; }
+    return ed25519_verify_hex(pk_hex, hex_encode(sig_raw) + hex_encode(tc_text), hex_encode(graw));
+}
+
+pub fn ins_minisign_verify(pub_text: String, msg: String, sig_text: String) -> Bool {
+    let pr: Result[String, String] = ms_parse_pub(pub_text);
+    if pr.is_err() { return false; }
+    let parsed: String = match pr { Ok(s) => s, Err(_) => "" };
+    let pub_kid: String = byte_slice(parsed, 0, 16);
+    let pk_hex: String = byte_slice(parsed, 17, 81);
+    let lines: List[String] = str_split(sig_text, "\n");
+    if list_len(&lines) < 4 { return false; }
+    let mut k: Int = 4;
+    while k < list_len(&lines) {
+        if ms_strip_cr(list_get(&lines, k)) != "" { return false; }
+        k = k + 1;
+    }
+    let l0: String = ms_strip_cr(list_get(&lines, 0));
+    let l1: String = str_trim(ms_strip_cr(list_get(&lines, 1)));
+    let l2: String = ms_strip_cr(list_get(&lines, 2));
+    let l3: String = ms_strip_cr(list_get(&lines, 3));
+    if !str_starts_with(l0, "untrusted comment:") || chars_len(l1) != 100 { return false; }
+    let sdec: Result[String, String] = base64_decode(l1);
+    if sdec.is_err() { return false; }
+    let sraw: String = match sdec { Ok(s) => s, Err(_) => "" };
+    if bytes_len(sraw) != 74 || byte_at(sraw, 0) != 69 { return false; }
+    let a1: Int = byte_at(sraw, 1);
+    if a1 != 100 && a1 != 68 { return false; }
+    if hex_encode(byte_slice(sraw, 2, 10)) != pub_kid { return false; }
+    let sig_raw: String = byte_slice(sraw, 10, 74);
+    let pay_hex: String = if a1 == 68 { ins_blake2b_512_hex(msg) } else { hex_encode(msg) };
+    if !ed25519_verify_hex(pk_hex, pay_hex, hex_encode(sig_raw)) { return false; }
+    return ms_verify_global(pk_hex, sig_raw, l2, l3);
+}
+
+pub fn ins_minisign_pinned_keys() -> List[String] {
+    let mut keys: List[String] = list_new();
+    let c: String = "untrusted comment: minisign public key 277FA16619093695\n";
+    let k: String = "RWSVNgkZZqF/J69AVhWiL6wkIrR/rGIMbfhG/x3uFVT0GJatxu0toyO+\n";
+    keys = list_push(keys, c + k);
+    return keys;
+}
+
+pub fn ins_minisign_verify_any(pubs: List[String], msg: String, sig_text: String) -> Bool {
+    let mut i: Int = 0;
+    while i < list_len(&pubs) {
+        if ins_minisign_verify(list_get(&pubs, i), msg, sig_text) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+pub fn ins_selftest_sig() -> Result[String, String] {
+    let seed: String = "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20";
+    let kid: String = "a1b2c3d4e5f60708";
+    let pk_r: Result[String, String] = ed25519_pubkey_from_seed_hex(seed);
+    if pk_r.is_err() { return Err("selftest-sig: pubkey derivation failed"); }
+    let praw_r: Result[String, String] = hex_decode("4564" + kid + pk_r.val);
+    if praw_r.is_err() { return Err("selftest-sig: pubkey encode failed"); }
+    let pub_ok: String = "untrusted comment: minisign test key\n" + base64_encode(praw_r.val) + "\n";
+    let msg: String = "deadbeef  ooda-install-linux-x86_64\n";
+    let sig_hex_r: Result[String, String] = ed25519_sign_hex(seed, ins_blake2b_512_hex(msg));
+    if sig_hex_r.is_err() { return Err("selftest-sig: sign failed"); }
+    let sraw_r: Result[String, String] = hex_decode("4544" + kid + sig_hex_r.val);
+    let tc: String = "openooda-selftest";
+    let ghex_r: Result[String, String] = ed25519_sign_hex(seed, sig_hex_r.val + hex_encode(tc));
+    if sraw_r.is_err() || ghex_r.is_err() { return Err("selftest-sig: blob encode failed"); }
+    let graw_r: Result[String, String] = hex_decode(ghex_r.val);
+    if graw_r.is_err() { return Err("selftest-sig: global decode failed"); }
+    let sig: String = "untrusted comment: sig\n" + base64_encode(sraw_r.val) +
+        "\ntrusted comment: " + tc + "\n" + base64_encode(graw_r.val) + "\n";
+    if !ins_minisign_verify(pub_ok, msg, sig) {
+        return Err("selftest-sig: valid ED minisign signature must pass");
+    }
+    if ins_minisign_verify(pub_ok, "tampered  ooda-install-linux-x86_64\n", sig) {
+        return Err("selftest-sig: tampered message must refuse");
+    }
+    if ins_minisign_verify_any(ins_minisign_pinned_keys(), msg, sig) {
+        return Err("selftest-sig: wrong key must refuse");
+    }
+    if ins_minisign_verify(pub_ok, msg, "untrusted comment: bad\nRWbad\n") {
+        return Err("selftest-sig: truncated sig must refuse");
+    }
+    return Ok("selftest-sig: tampered/wrong-key/truncated refuse, valid ED minisig accepts");
+}
