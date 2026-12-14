@@ -1,5 +1,5 @@
 Name:           openooda
-Version:        2.13.1
+Version:        2.13.2
 Release:        1%{?dist}
 Summary:        openOODA — Primary Systems Language for the AI Era
 URL:            https://openooda.org
@@ -39,6 +39,8 @@ install -m 0644 %{_sourcedir}/profile.d.sh %{buildroot}/etc/profile.d/openooda.s
 /etc/profile.d/openooda.sh
 
 %changelog
+* Mon Dec 14 2026 openOODA Authors <ops@openooda.org> - 2.13.2-1
+- Sync packaging with VERSION 2.13.2; fail closed in publish_hub when HOME is unset/empty
 * Mon Dec 14 2026 openOODA Authors <ops@openooda.org> - 2.13.1-1
 - Sync packaging with VERSION 2.13.1; remove glibc dep, unpinned git clone, and .a clobber
 * Sat Nov 21 2026 openOODA Authors <ops@openooda.org> - 2.5.0-1

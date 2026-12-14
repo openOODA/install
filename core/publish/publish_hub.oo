@@ -77,7 +77,12 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     args: List[String]) -> Result[Int, String] {
     let meta: Int = ph_meta(fs_r, env, args);
     if meta >= 0 { return Ok(meta); }
-    let hm: String = ph_env_or(env, "HOME", "/home/jeryd");
+    let hm_r: Result[String, String] = env_get(env, "HOME");
+    if hm_r.is_err() || hm_r.val == "" {
+        println("  ✗ HOME is unset or empty");
+        return Ok(1);
+    }
+    let hm: String = hm_r.val;
     let poly: String = ph_env_or(env, "OODA_POLYROOT", hm + "/openOODA-src");
     let root: String = ph_env_or(env, "OO_PROJECTS_ROOT", poly);
     let home: String = ph_env_or(env, "OPENOODA_HOME", hm + "/.openooda");
