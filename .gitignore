@@ -18,6 +18,8 @@ Thumbs.db
 .env
 .env.*
 .ooda-cache/
+dist/
+bin/
 
 # Local audit history (not shipped)
 .agents/
