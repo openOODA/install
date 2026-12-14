@@ -1,5 +1,5 @@
 name=ooda-install
-version=2.13.2
+version=2.13.3
 layer=core
 artifact_kind=cli
 targets=openooda,linux,windows

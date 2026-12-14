@@ -84,13 +84,13 @@ fn ip_ensure_dir(fs_r: &FsReadCap, fs_w: &FsWriteCap, dir: String) -> Result[Voi
 pub fn ins_mkdir_p(fs_r: &FsReadCap, fs_w: &FsWriteCap, path: String) -> Result[Void, String] {
     let n: Int = chars_len(path);
     if n == 0 { return Err("empty directory path"); }
+    if ooda_fs_is_dir(fs_r, path) { return Ok(()); }
     let mut acc: String = "";
     let mut i: Int = 0;
     while i < n {
         let c: String = char_at(path, i);
         if (c == "/" || c == "\\") && i > 0 {
-            let er: Result[Void, String] = ip_ensure_dir(fs_r, fs_w, acc);
-            if er.is_err() { return er; }
+            let _er: Result[Void, String] = ip_ensure_dir(fs_r, fs_w, acc);
         }
         acc = acc + c;
         i = i + 1;

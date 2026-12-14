@@ -1,6 +1,6 @@
 # install (openOODA) — Pure-.oo Bootstrap Installer & Release Hub Gate
 
-Version: `2.13.2` (SSOT: `VERSION` / `ooda.pkg`).
+Version: `2.13.3` (SSOT: `VERSION` / `ooda.pkg`).
 
 `@openOODA/install` is the single entry point for openOODA: the pure-`.oo`
 `ooda-install` binary (`cli/main.oo`, `core/ins_*.oo`, `core/sign/minisign.oo`),

@@ -1,3 +1,10 @@
+openooda (2.13.3-1) unstable; urgency=medium
+
+  * Sync packaging with VERSION 2.13.3.
+  * Ignore parent-prefix mkdir errors outside OODA_FS_WRITEDIR in ins_mkdir_p.
+
+ -- openOODA Authors <ops@openooda.org>  Mon, 14 Dec 2026 00:00:00 +0000
+
 openooda (2.13.2-1) unstable; urgency=medium
 
   * Sync packaging with VERSION 2.13.2.

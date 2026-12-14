@@ -2,7 +2,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
 
 PackageIdentifier: openOODA.ooda-install
-PackageVersion: 2.13.2
+PackageVersion: 2.13.3
 PackageLocale: en-US
 Publisher: openOODA
 PublisherUrl: https://openooda.org
@@ -24,7 +24,7 @@ Commands:
   - ooda-install
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/openOODA/install/releases/download/v2.13.2/ooda-install-windows-x86_64.exe
-    InstallerSha256: 37302BA45B0C7E5D8E04E26363EDA7CEC540FBB720BB45BA20A006BECFF3C503
+    InstallerUrl: https://github.com/openOODA/install/releases/download/v2.13.3/ooda-install-windows-x86_64.exe
+    InstallerSha256: E6E6778B9895E3363EAED5F04AD958F7B1D254AFDC88E7B59E255582BE8EC58F
 ManifestType: singleton
 ManifestVersion: 1.6.0
