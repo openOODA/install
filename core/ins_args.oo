@@ -155,6 +155,40 @@ fn ia_apply_bool(a: String, o0: InsOpts) -> Result[InsOpts, String] {
     return Err("not-bool");
 }
 
+fn ia_parse_about(args: List[String], o0: InsOpts) -> Result[InsOpts, String] {
+    let mut o: InsOpts = o0;
+    let mut want_json: Bool = false;
+    let n: Int = list_len(args);
+    let mut i: Int = 1;
+    while i < n {
+        let a: String = list_get(args, i);
+        i = i + 1;
+        if a == "--json" {
+            want_json = true;
+            continue;
+        }
+        if a == "--card=OOCARD1" {
+            continue;
+        }
+        if str_starts_with(a, "--card=") {
+            return Err("unknown card schema: " + str_slice(a, 7, chars_len(a)));
+        }
+        if a == "--card" {
+            if i < n && !str_starts_with(list_get(args, i), "-") {
+                let sc: String = list_get(args, i);
+                i = i + 1;
+                if sc != "OOCARD1" {
+                    return Err("unknown card schema: " + sc);
+                }
+            }
+            continue;
+        }
+        return Err("usage: ooda-install about [--card [OOCARD1]] [--json]");
+    }
+    o.action = if want_json { "about-json" } else { "about-card" };
+    return Ok(o);
+}
+
 pub fn ins_parse_args(args: List[String]) -> Result[InsOpts, String] {
     let mut o: InsOpts = InsOpts {
         action: "install", dry_run: false, yes: false, minimal: false,
@@ -164,11 +198,7 @@ pub fn ins_parse_args(args: List[String]) -> Result[InsOpts, String] {
     };
     let n: Int = list_len(args);
     if n >= 1 && list_get(args, 0) == "about" {
-        if n == 1 || (n == 2 && list_get(args, 1) == "--card") {
-            o.action = "about-card";
-            return Ok(o);
-        }
-        return Err("usage: ooda-install about [--card]");
+        return ia_parse_about(args, o);
     }
     let mut i: Int = 0;
     while i < n {

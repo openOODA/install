@@ -23,6 +23,17 @@ fn ci_print_card() -> Void {
     println("example=ooda-install --dry-run --yes");
 }
 
+fn ci_print_card_json() -> Void {
+    let mut s: String = "{\"schema\":\"OOCARD1\",\"name\":\"ooda-install\",";
+    s = s + "\"tagline\":\"Pure-.oo openOODA installer, minisign/SHA-256 verifier, and card cacher\",";
+    s = s + "\"intents\":[\"install\",\"minisign\",\"sha256\",\"verify\",\"cards\",\"cli\"],";
+    s = s + "\"verbs\":[\"install\",\"about\",\"selftest-sha\",\"selftest-sig\"],";
+    s = s + "\"caps\":[\"FsRead\",\"FsWrite\",\"Process\",\"Env\"],";
+    s = s + "\"connects\":[\"ooda-standard\",\"ooda-package\",\"ooda-verify\",\"ooda-connect\"],";
+    s = s + "\"example\":\"ooda-install --dry-run --yes\"}";
+    println(s);
+}
+
 fn ci_print_help() -> Void {
     println("openOODA installer (ooda-install) -- pure-.oo installer");
     println("Usage: ooda-install [options]");
@@ -68,6 +79,10 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap)
     let opts: InsOpts = pr.val;
     if opts.action == "about-card" {
         ci_print_card();
+        return Ok(0);
+    }
+    if opts.action == "about-json" {
+        ci_print_card_json();
         return Ok(0);
     }
     if opts.action == "help" {

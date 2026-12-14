@@ -25,6 +25,6 @@ Commands:
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/openOODA/install/releases/download/v2.13.1/ooda-install-windows-x86_64.exe
-    InstallerSha256: 06B4B3603D44955DB4A57BDE74DB931A6DAF13A1EF1B50621EE2CD733A504154
+    InstallerSha256: FF23C29F584C7C4BC37152289A7EBD59789A56D682700D0B83E2AADC2BC33EDB
 ManifestType: singleton
 ManifestVersion: 1.6.0
