@@ -1,12 +1,10 @@
 Name:           openooda
-Version:        2.5.0
+Version:        2.13.1
 Release:        1%{?dist}
 Summary:        openOODA — Primary Systems Language for the AI Era
 URL:            https://openooda.org
 Source0:        https://github.com/openOODA/install/archive/v%{version}.tar.gz
 BuildArch:      x86_64 aarch64
-BuildRequires:  git
-Requires:       glibc
 
 %description
 openOODA — Primary Systems Language for the AI Era.
@@ -18,18 +16,21 @@ package manager, language server, MCP server, and terminal UI.
 mkdir -p %{buildroot}/usr/bin
 mkdir -p %{buildroot}/usr/lib/openooda
 mkdir -p %{buildroot}/etc/profile.d
-for f in %{_sourcedir}/../dist/*-linux-*; do
+for f in %{_sourcedir}/../dist/*-linux-* %{_sourcedir}/../dist/*.a; do
   [ -f "$f" ] || continue
   case "$f" in
-    *.a|*libooda-runtime.a*)
-      install -m 0644 "$f" %{buildroot}/usr/lib/openooda/libooda-runtime.a ;;
+    *.a)
+      install -m 0644 "$f" "%{buildroot}/usr/lib/openooda/$(basename "$f")" ;;
     *)
       b=$(basename "$f" | sed -E 's/-linux-(x86_64|arm64)$//')
       install -m 0755 "$f" "%{buildroot}/usr/bin/$b" ;;
   esac
 done
-git clone --depth 1 https://github.com/openOODA-core/ooda-standard %{buildroot}/usr/lib/openooda/ooda-standard
-rm -rf %{buildroot}/usr/lib/openooda/ooda-standard/.git
+if [ ! -d "%{_sourcedir}/../dist/ooda-standard" ]; then
+  echo "missing pre-verified dist/ooda-standard" >&2
+  exit 1
+fi
+cp -a "%{_sourcedir}/../dist/ooda-standard" %{buildroot}/usr/lib/openooda/ooda-standard
 install -m 0644 %{_sourcedir}/profile.d.sh %{buildroot}/etc/profile.d/openooda.sh
 
 %files
@@ -38,6 +39,8 @@ install -m 0644 %{_sourcedir}/profile.d.sh %{buildroot}/etc/profile.d/openooda.s
 /etc/profile.d/openooda.sh
 
 %changelog
+* Mon Dec 14 2026 openOODA Authors <ops@openooda.org> - 2.13.1-1
+- Sync packaging with VERSION 2.13.1; remove glibc dep, unpinned git clone, and .a clobber
 * Sat Nov 21 2026 openOODA Authors <ops@openooda.org> - 2.5.0-1
 - Sync packaging with VERSION 2.5.0; cut over ooda-player -> ooda-media v0.6.1 and bump ooda-camera v0.6.0 (72 pkgs)
 * Sat Nov 21 2026 openOODA Authors <ops@openooda.org> - 2.4.0-1

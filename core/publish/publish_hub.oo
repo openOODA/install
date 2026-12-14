@@ -17,7 +17,7 @@ fn ph_env_or(env: &EnvCap, key: String, fallback: String) -> String {
 }
 
 fn ph_mk_stage(sys: &ProcessCap, env: &EnvCap) -> Result[String, String] {
-    let tmp0: String = ph_env_or(env, "TMPDIR", "/tmp");
+    let tmp0: String = ph_env_or(env, "TMPDIR", ".ooda-cache");
     let pat: String = tmp0 + "/openooda-hub.XXXXXX";
     let r: Result[String, String] = sys_exec(sys, "mktemp", "-d", pat);
     if r.is_err() { return Err("cannot allocate temporary stage dir"); }

@@ -59,9 +59,9 @@ fn tf_test_parsing() -> Int {
         !tf_has_pkg(min_pool, "ooda-theme") && !tf_has_pkg(min_pool, "ooda-connect");
     p = tf_expect(min_ok, "--minimal resolves 6-package core pool", p);
     let r_all: Result[InsOpts, String] = ins_parse_args(["--desktop", "--ai", "--os",
-        "--prefix", "/tmp/oo-test", "--pkg", "ooda-archive", "--group", "@core"]);
+        "--prefix", ".ooda-cache/oo-test", "--pkg", "ooda-archive", "--group", "@core"]);
     let all_pool: List[String] = if r_all.is_ok() { ins_resolve_pkgs(r_all.val) } else { list_new() };
-    let all_ok: Bool = r_all.is_ok() && r_all.val.prefix == "/tmp/oo-test" &&
+    let all_ok: Bool = r_all.is_ok() && r_all.val.prefix == ".ooda-cache/oo-test" &&
         tf_has_pkg(all_pool, "ooda-terminal") && tf_has_pkg(all_pool, "ooda-inference") &&
         tf_has_pkg(all_pool, "ooda-os") && tf_has_pkg(all_pool, "ooda-archive");
     p = tf_expect(all_ok, "--desktop --ai --os --prefix --pkg --group", p);
@@ -106,7 +106,7 @@ fn tf_test_card_cache(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap) -> 
     p = tf_expect(sg.is_ok(), "ins_selftest_sig passes", p);
     let tb: Result[Void, String] = ib_check_tar_list("AGENTS.md\ncards/ooda.md\ncore/anchor.oo\n");
     p = tf_expect(tb.is_ok(), "ib_check_tar_list accepts safe tar entries", p);
-    let td: String = "/tmp/oo-ins-fn-test";
+    let td: String = ".ooda-cache/oo-ins-fn-test";
     let cards: String = td + "/nested/cards";
     let mk: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, cards);
     p = tf_expect(mk.is_ok() && ooda_fs_is_dir(fs_r, cards),

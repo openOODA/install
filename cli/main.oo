@@ -55,15 +55,15 @@ fn ci_version(fs_r: &FsReadCap, env: &EnvCap) -> String {
     }
     let lr: Result[String, String] = read_file(fs_r, "VERSION");
     if lr.is_ok() && str_trim(lr.val) != "" { return str_trim(lr.val); }
-    return "2.13.0";
+    return "2.13.1";
 }
 
 pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap) -> Result[Int, String] {
     let args: List[String] = process_args(sys);
     let pr: Result[InsOpts, String] = ins_parse_args(args);
     if pr.is_err() {
-        println("ooda-install: " + pr.err);
-        return Ok(1);
+        eprintln("ooda-install: " + pr.err);
+        return Ok(2);
     }
     let opts: InsOpts = pr.val;
     if opts.action == "about-card" {
@@ -81,8 +81,8 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap)
     if opts.action == "selftest-sha" {
         let sr: Result[String, String] = ins_selftest_sha();
         if sr.is_err() {
-            println("FAIL: " + sr.err);
-            return Ok(1);
+            eprintln("FAIL: " + sr.err);
+            return Ok(2);
         }
         println("ok " + sr.val);
         return Ok(0);
@@ -90,16 +90,16 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap)
     if opts.action == "selftest-sig" {
         let sg: Result[String, String] = ins_selftest_sig();
         if sg.is_err() {
-            println("FAIL: " + sg.err);
-            return Ok(1);
+            eprintln("FAIL: " + sg.err);
+            return Ok(2);
         }
         println("ok " + sg.val);
         return Ok(0);
     }
     let rr: Result[Int, String] = ins_run(fs_r, fs_w, sys, env, opts);
     if rr.is_err() {
-        println("ooda-install: " + rr.err);
-        return Ok(1);
+        eprintln("ooda-install: " + rr.err);
+        return Ok(2);
     }
     return Ok(rr.val);
 }

@@ -1,3 +1,10 @@
+openooda (2.13.1-1) unstable; urgency=medium
+
+  * Sync packaging with VERSION 2.13.1.
+  * Remove ${shlibs:Depends}, unpinned git clone, and .a archive clobber.
+
+ -- openOODA Authors <ops@openooda.org>  Mon, 14 Dec 2026 00:00:00 +0000
+
 openooda (2.5.0-1) unstable; urgency=medium
 
   * Sync packaging with VERSION 2.5.0.

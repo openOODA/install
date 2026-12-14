@@ -3,8 +3,8 @@
 OODA_COMPILER ?= $(HOME)/.openooda/bin/ooda-compiler
 RESOLVED_COMP := $(if $(wildcard $(OODA_COMPILER)),$(OODA_COMPILER),$(HOME)/.openooda/bin/ooda-compiler)
 export OODA_COMPILER
-OODA_READDIR ?= $(HOME)/.openooda:$(CURDIR):/tmp:/usr:/lib:/lib64
-OODA_WRITEDIR ?= $(CURDIR):/tmp
+OODA_READDIR ?= $(HOME)/.openooda:$(CURDIR):/usr:/lib:/lib64
+OODA_WRITEDIR ?= $(CURDIR)
 OO_LIST_AMBIENT_QUOTA ?= 8589934592
 OODA_RUNTIME_ROOT ?= $(HOME)/.openooda/bin
 export OODA_RUNTIME_ROOT
@@ -16,6 +16,7 @@ TIF := .ooda-cache/test_install_functional
 TIR := .ooda-cache/test_install_refusal
 PB := .ooda-cache/publish-hub
 IB := dist/ooda-install-linux-x86_64
+IO := dist/ooda-install-openooda-x86_64
 IW := dist/ooda-install-windows-x86_64.exe
 ENV := OO_LIST_AMBIENT_QUOTA=$(OO_LIST_AMBIENT_QUOTA) OO_LINT_ROOTS=$(CURDIR) \
 	OODA_COMPILER=$(RESOLVED_COMP) \
@@ -23,7 +24,7 @@ ENV := OO_LIST_AMBIENT_QUOTA=$(OO_LIST_AMBIENT_QUOTA) OO_LINT_ROOTS=$(CURDIR) \
 	OODA_RUNTIME_ROOT=$(OODA_RUNTIME_ROOT) OODA_STANDARD_ROOT=$(OODA_STANDARD_ROOT)
 SRC := $(shell find . -name '*.oo' -not -path './.git/*' -not -path './.ooda-cache/*' -not -path './bin/*' -not -path './dist/*' | sort)
 
-.PHONY: all build publish-bin install-bin install-win64 test check clean
+.PHONY: all build build-openooda build-windows publish-bin install-bin install-win64 test check clean
 
 all: build test
 
@@ -35,11 +36,19 @@ publish-bin: $(PB)
 
 install-bin: $(IB)
 
+build-openooda: $(IO)
+
+build-windows: $(IW)
+
 install-win64: $(IW)
 
 $(IB): $(SRC)
 	@mkdir -p dist
 	$(ENV) $(RESOLVED_COMP) build cli/main.oo -o $(IB)
+
+$(IO): $(SRC)
+	@mkdir -p dist
+	$(ENV) $(RESOLVED_COMP) build --target x86_64-openooda cli/main.oo -o $(IO)
 
 $(IW): $(SRC)
 	@mkdir -p dist
@@ -75,9 +84,9 @@ test: build
 	@$(ENV) ./$(IB) --selftest-sha | grep -q "selftest-sha" && echo "PASS: --selftest-sha"
 	@$(ENV) ./$(IB) --selftest-sig | grep -q "selftest-sig" && echo "PASS: --selftest-sig"
 	@$(ENV) ./$(IB) --dry-run --yes --profile desktop --no-path | grep -q "dry-run" && echo "PASS: --dry-run --profile desktop"
-	@rc=0; $(ENV) ./$(IB) --bogus-flag-zzz >/dev/null 2>&1 || rc=$$?; [ "$$rc" = "1" ] && echo "PASS: unknown flag refused (exit 1)"
-	@rc=0; $(ENV) ./$(IB) --pkg >/dev/null 2>&1 || rc=$$?; [ "$$rc" = "1" ] && echo "PASS: --pkg missing arg refused (exit 1)"
-	@rc=0; $(ENV) ./$(IB) --pkg --group >/dev/null 2>&1 || rc=$$?; [ "$$rc" = "1" ] && echo "PASS: --pkg swallowed flag refused (exit 1)"
+	@rc=0; out=$$($(ENV) ./$(IB) --bogus-flag-zzz 2>/dev/null) || rc=$$?; [ "$$rc" = "2" ] && [ -z "$$out" ] && echo "PASS: unknown flag refused (exit 2, stdout 0B)"
+	@rc=0; out=$$($(ENV) ./$(IB) --pkg 2>/dev/null) || rc=$$?; [ "$$rc" = "2" ] && [ -z "$$out" ] && echo "PASS: --pkg missing arg refused (exit 2, stdout 0B)"
+	@rc=0; out=$$($(ENV) ./$(IB) --pkg --group 2>/dev/null) || rc=$$?; [ "$$rc" = "2" ] && [ -z "$$out" ] && echo "PASS: --pkg swallowed flag refused (exit 2, stdout 0B)"
 	@echo "ALL TESTS PASSED"
 
 check:

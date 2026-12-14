@@ -1,0 +1,30 @@
+# Created with winget singleton manifest v1.6.0
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
+
+PackageIdentifier: openOODA.ooda-install
+PackageVersion: 2.13.1
+PackageLocale: en-US
+Publisher: openOODA
+PublisherUrl: https://openooda.org
+PublisherSupportUrl: https://github.com/openOODA/install/issues
+Author: openOODA Authors
+PackageName: ooda-install
+PackageUrl: https://github.com/openOODA/install
+License: Apache-2.0
+LicenseUrl: https://github.com/openOODA/install/blob/master/LICENSE
+ShortDescription: Pure-.oo openOODA bootstrap installer, minisign/SHA-256 verifier, and card cacher.
+Moniker: ooda-install
+Tags:
+  - openooda
+  - installer
+  - toolchain
+  - cli
+InstallerType: portable
+Commands:
+  - ooda-install
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/openOODA/install/releases/download/v2.13.1/ooda-install-windows-x86_64.exe
+    InstallerSha256: 27D45F0B7B9EE5F452F4E7EA83DB9355F5685A9158B9746802533AC3504F8AD9
+ManifestType: singleton
+ManifestVersion: 1.6.0

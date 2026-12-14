@@ -1,6 +1,7 @@
-# winget/
+# winget/ — Windows Package Manager manifest for `ooda-install`
 
-Windows packaging deferred. Will land when the openOODA toolchain
-ships for windows-x86_64.
+Singleton winget manifest (`1.6.0`) for `openOODA.ooda-install`:
 
-Tracking: depends on ooda-compiler binary + ooda-runtime C build matrix.
+- Manifest: [`openOODA.ooda-install.yaml`](openOODA.ooda-install.yaml)
+- InstallerType: `portable` (`x64` PE32+ `ooda-install-windows-x86_64.exe`)
+- Validate locally (Windows): `winget validate --manifest pkg/winget/openOODA.ooda-install.yaml`

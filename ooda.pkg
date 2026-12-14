@@ -1,6 +1,7 @@
 name=ooda-install
-version=2.13.0
+version=2.13.1
 layer=core
+artifact_kind=cli
 targets=openooda,linux,windows
 category=IN
 tags=install,bootstrap,minisign,sha256,verify,cards,cli

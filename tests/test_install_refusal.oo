@@ -24,7 +24,7 @@ fn tr_expect(cond: Bool, label: String, p: Int) -> Int {
 
 fn tr_refuse_paths() -> Int {
     let mut p: Int = 0;
-    p = tr_expect(ins_parse_args(["--prefix", "/tmp/../etc"]).is_err(),
+    p = tr_expect(ins_parse_args(["--prefix", ".ooda-cache/../etc"]).is_err(),
         ".. in --prefix refused", p);
     p = tr_expect(ins_parse_args(["--prefix=.."]).is_err(),
         ".. in --prefix= refused", p);
