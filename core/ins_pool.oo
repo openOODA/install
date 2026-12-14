@@ -1,9 +1,9 @@
 // # Installer Pool Planner & Path Hygiene
 //
 // Logline: Validates package/prefix names against path traversal and plans install package pools.
-// Setup: Pure functions only; refuses .. in --prefix and --pkg/--group, and unsafe characters.
+// Setup: Pure functions only; refuses .. in --prefix and --pkg/--group, and untrusted characters.
 // Beats:
-//   1. ins_clean_name and ins_clean_prefix refuse empty, path-traversal (..), and unsafe characters.
+//   1. ins_clean_name and ins_clean_prefix refuse empty, path-traversal (..), and untrusted characters.
 //   2. ins_default_pool emits the 12-package universal default pool or 6-package --minimal core.
 //   3. ins_resolve_pkgs folds --minimal, --desktop, --ai, --os, and --pkg into a unique list.
 

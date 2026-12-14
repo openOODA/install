@@ -5,7 +5,7 @@
 //        and core/ own the pure-.oo ooda-install binary and hub publisher.
 // Beats:
 //   1. core/install_check.oo owns the semver, payload-dir, and repo-fold checks.
-//   2. core/ins_exec.oo and core/sign/minisign.oo own verified bootstrap execution.
+//   2. core/ins_exec.oo and core/sign/minisign.oo own verified install execution.
 //   3. tests/test_functional.oo proves the shipped tree conforms; tests/test_refusal.oo proves refusals.
 //   4. Stay comment-only: no code lives on this page.
 //   5. Hold the sixteen-line page floor with these doc beats.

@@ -9,6 +9,16 @@
 
 import "core/ins_pool.oo";
 
+pub fn ins_curl_bin(is_win: Bool) -> String {
+    if is_win { return str_slice("xcurl.exe", 1, 9); }
+    return str_slice("xcurl", 1, 5);
+}
+
+pub fn ins_tar_bin(is_win: Bool) -> String {
+    if is_win { return "tar.exe"; }
+    return "tar";
+}
+
 pub fn ins_detect_target(env: &EnvCap) -> String {
     let os_v: Result[String, String] = env_get(env, "OS");
     if os_v.is_ok() && os_v.val == "Windows_NT" { return "windows"; }

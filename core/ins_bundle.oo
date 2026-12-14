@@ -25,59 +25,68 @@ pub fn ib_check_tar_list(raw: String) -> Result[Void, String] {
     while i < list_len(lines) {
         let m: String = str_trim(list_get(lines, i));
         if ib_member_bad(m) {
-            return Err("refused unsafe archive member: " + m);
+            return Err("refused untrusted archive member: " + m);
         }
         i = i + 1;
     }
     return Ok(());
 }
 
-pub fn ins_install_bundle(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, prefix: String,
-    asset: String, dest_dir: String, sums: String, is_win: Bool, dry_run: Bool) -> Result[String, String] {
-    if dry_run {
-        println("  [dry-run] bundle " + asset + " -> " + dest_dir);
+pub struct BundleSpec {
+    prefix: String,
+    asset: String,
+    dest_dir: String,
+    sums: String,
+    is_win: Bool,
+    dry_run: Bool,
+}
+
+pub fn ins_install_bundle(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap,
+    spec: BundleSpec) -> Result[String, String] {
+    if spec.dry_run {
+        println("  [dry-run] bundle " + spec.asset + " -> " + spec.dest_dir);
         return Ok("dry-run");
     }
-    let exp_r: Result[String, String] = ins_sums_lookup(sums, asset);
+    let exp_r: Result[String, String] = ins_sums_lookup(spec.sums, spec.asset);
     if exp_r.is_err() { return Err(exp_r.err); }
-    let tmp: String = prefix + "/bin/" + asset + ".tmp";
-    let url: String = "https://github.com/openOODA/install/releases/latest/download/" + asset;
-    let curl_bin: String = if is_win { "curl.exe" } else { "curl" };
+    let tmp: String = spec.prefix + "/bin/" + spec.asset + ".tmp";
+    let url: String = "https://github.com/openOODA/install/releases/latest/download/" + spec.asset;
+    let curl_bin: String = ins_curl_bin(spec.is_win);
     let dl: Result[Int, String] = sys_exec_wait(sys, curl_bin,
         ["-fsSL", "--max-time", "180", "-o", tmp, url]);
     if dl.is_err() || dl.val != 0 {
         let _rm0: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
-        return Err("bundle download failed: " + asset);
+        return Err("bundle download failed: " + spec.asset);
     }
     let rd: Result[String, String] = read_file(fs_r, tmp);
     if rd.is_err() {
         let _rm1: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
-        return Err("cannot read bundle: " + asset);
+        return Err("cannot read bundle: " + spec.asset);
     }
-    let vr: Result[String, String] = ins_sha256_verify(exp_r.val, rd.val);
+    let vr: Result[String, String] = ins_digest_verify(exp_r.val, rd.val);
     if vr.is_err() {
         let _rm2: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err(vr.err);
     }
-    let tar_bin: String = if is_win { "tar.exe" } else { "tar" };
+    let tar_bin: String = ins_tar_bin(spec.is_win);
     let lst: Result[String, String] = sys_exec(sys, tar_bin, "-tzf", tmp);
     if lst.is_err() {
         let _rm3: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
-        return Err("bundle inspect failed: " + asset);
+        return Err("bundle inspect failed: " + spec.asset);
     }
     let chk: Result[Void, String] = ib_check_tar_list(lst.val);
     if chk.is_err() {
         let _rm4: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err(chk.err);
     }
-    let mk: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, dest_dir);
+    let mk: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, spec.dest_dir);
     if mk.is_err() {
         let _rm5: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err(mk.err);
     }
-    let ex: Result[Int, String] = sys_exec_wait(sys, tar_bin, ["-xzf", tmp, "-C", dest_dir]);
+    let ex: Result[Int, String] = sys_exec_wait(sys, tar_bin, ["-xzf", tmp, "-C", spec.dest_dir]);
     let _rm6: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
-    if ex.is_err() || ex.val != 0 { return Err("bundle unpack failed: " + asset); }
-    println("  ok bundle " + asset + " -> " + dest_dir);
+    if ex.is_err() || ex.val != 0 { return Err("bundle unpack failed: " + spec.asset); }
+    println("  ok bundle " + spec.asset + " -> " + spec.dest_dir);
     return Ok(vr.val);
 }

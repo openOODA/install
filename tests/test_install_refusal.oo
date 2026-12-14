@@ -40,18 +40,18 @@ fn tr_refuse_paths() -> Int {
 fn tr_refuse_sha() -> Int {
     let mut p: Int = 0;
     let body: String = "openooda-payload";
-    p = tr_expect(ins_sha256_verify("", body).is_err(),
+    p = tr_expect(ins_digest_verify("", body).is_err(),
         "empty sha256 refused", p);
-    p = tr_expect(ins_sha256_verify("0000000000000000000000000000000000000000000000000000000000000000", body).is_err(),
+    p = tr_expect(ins_digest_verify("0000000000000000000000000000000000000000000000000000000000000000", body).is_err(),
         "mismatched sha256 refused", p);
-    p = tr_expect(ins_sha256_verify("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", body).is_err(),
+    p = tr_expect(ins_digest_verify("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", body).is_err(),
         "uppercase sha256 refused", p);
-    p = tr_expect(ins_sha256_verify("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", body).is_err(),
+    p = tr_expect(ins_digest_verify("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", body).is_err(),
         "non-hex sha256 refused", p);
-    p = tr_expect(ins_sha256_verify("abcd", body).is_err(),
+    p = tr_expect(ins_digest_verify("abcd", body).is_err(),
         "short sha256 refused", p);
     let over: String = "00000000000000000000000000000000000000000000000000000000000000000";
-    p = tr_expect(ins_sha256_verify(over, body).is_err(),
+    p = tr_expect(ins_digest_verify(over, body).is_err(),
         "overlength sha256 refused", p);
     p = tr_expect(ins_sums_lookup("0000  other-bin\n", "ooda-linux-x86_64").is_err(),
         "missing SHA256SUMS entry refused", p);

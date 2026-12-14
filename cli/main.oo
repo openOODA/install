@@ -1,6 +1,6 @@
 // # ooda-install CLI Entrypoint
 //
-// Logline: Pure-.oo openOODA bootstrapper with SHA-256 verification and OOCARD1 card caching.
+// Logline: Pure-.oo openOODA installer with SHA-256 verification and OOCARD1 card caching.
 // Setup: Explicit FsReadCap/FsWriteCap/ProcessCap/EnvCap; imports ins_args, ins_sha, ins_exec.
 // Beats:
 //   1. Emit OOCARD1 capability card matching ooda.pkg on about --card.
@@ -15,8 +15,8 @@ import "ooda-standard/fs/process/process.oo";
 fn ci_print_card() -> Void {
     println("OOCARD1");
     println("name=ooda-install");
-    println("tagline=Pure-.oo openOODA bootstrap installer, minisign/SHA-256 verifier, and card cacher");
-    println("intents=install,bootstrap,minisign,sha256,verify,cards,cli");
+    println("tagline=Pure-.oo openOODA installer, minisign/SHA-256 verifier, and card cacher");
+    println("intents=install,minisign,sha256,verify,cards,cli");
     println("verbs=install,about,selftest-sha,selftest-sig");
     println("caps=FsRead,FsWrite,Process,Env");
     println("connects=ooda-standard,ooda-package,ooda-verify,ooda-connect");
@@ -24,7 +24,7 @@ fn ci_print_card() -> Void {
 }
 
 fn ci_print_help() -> Void {
-    println("openOODA installer (ooda-install) -- pure-.oo bootstrapper");
+    println("openOODA installer (ooda-install) -- pure-.oo installer");
     println("Usage: ooda-install [options]");
     println("Options:");
     println("  about --card        print OOCARD1 capability card and exit");

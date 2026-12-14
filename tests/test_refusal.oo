@@ -11,7 +11,7 @@
 import "core/install_check.oo";
 import "core/publish/anchor.oo";
 
-fn t_expect(cond: Bool, label: String, p: Int) -> Int {
+fn tr_expect_ok(cond: Bool, label: String, p: Int) -> Int {
     if cond {
         println("ok " + label);
         return p + 1;
@@ -22,23 +22,23 @@ fn t_expect(cond: Bool, label: String, p: Int) -> Int {
 
 fn t_refuse(fs: &FsReadCap) -> Int {
     let mut p: Int = 0;
-    p = t_expect(!ins_ver_ok("1.2") && !ins_ver_ok("1.2.3.4") && !ins_ver_ok(""),
+    p = tr_expect_ok(!ins_ver_ok("1.2") && !ins_ver_ok("1.2.3.4") && !ins_ver_ok(""),
         "short long empty ver refused", p);
-    p = t_expect(!ins_ver_ok("x.y.z") && !ins_ver_ok("1..3"), "non-numeric ver refused", p);
-    p = t_expect(!ins_dir_nonempty(fs, "pkg/nosuchpm") && !ins_dir_nonempty(fs, "VERSION"),
+    p = tr_expect_ok(!ins_ver_ok("x.y.z") && !ins_ver_ok("1..3"), "non-numeric ver refused", p);
+    p = tr_expect_ok(!ins_dir_nonempty(fs, "pkg/nosuchpm") && !ins_dir_nonempty(fs, "VERSION"),
         "missing dir + file-as-dir refused", p);
-    p = t_expect(!ins_ver_ok(".." + "/0.1"), "traversal ver refused", p);
+    p = tr_expect_ok(!ins_ver_ok(".." + "/0.1"), "traversal ver refused", p);
     let r: Result[String, String] = ooda_read_file(fs, ".." + "/.." + "/etc/" + "passwd");
-    p = t_expect(r.is_err(), "traversal read refused", p);
+    p = tr_expect_ok(r.is_err(), "traversal read refused", p);
     return p;
 }
 
 fn t_refuse_pub() -> Int {
     let mut p: Int = 0;
     let defs: List[String] = list_push(list_new(), "a\tfoo");
-    p = t_expect(pub_groups_expand(defs, "nosuch").is_err(),
+    p = tr_expect_ok(pub_groups_expand(defs, "nosuch").is_err(),
         "unknown publish @group refused", p);
-    p = t_expect(!pub_clean_path("") && !pub_clean_path("../etc"),
+    p = tr_expect_ok(!pub_clean_path("") && !pub_clean_path("../etc"),
         "empty and traversal publish paths refused", p);
     let bad_asset: Bool = !pub_is_canonical_asset("ooda-lsp-linux-x86_64") &&
         !pub_is_canonical_asset("ooda-edit-linux-x86_64") &&
@@ -48,15 +48,15 @@ fn t_refuse_pub() -> Int {
         !pub_is_canonical_asset("ooda-emulator-linux-x86_64") &&
         !pub_is_canonical_asset("ooda-compiler-linux-x86_64.sha256") &&
         !pub_is_canonical_asset("ooda-bad_name-linux-x86_64");
-    p = t_expect(bad_asset, "non-canonical hub assets refused", p);
+    p = tr_expect_ok(bad_asset, "non-canonical hub assets refused", p);
     let bad_targets: Bool = pub_targets_parse("darwin").is_err() &&
         pub_targets_parse("linux,linux").is_err() && pub_targets_parse("").is_err();
-    p = t_expect(bad_targets, "unknown duplicate empty targets refused", p);
+    p = tr_expect_ok(bad_targets, "unknown duplicate empty targets refused", p);
     let bad_tassets: Bool = !pub_is_canonical_asset("ooda-compiler-bsd-x86_64") &&
         !pub_is_canonical_asset("ooda-lsp-openooda-x86_64") &&
         !pub_is_canonical_asset("ooda-compiler-windows-x86_64.exe.sha256") &&
         !pub_is_canonical_asset("ooda-edit-windows-x86_64.exe.sig");
-    p = t_expect(bad_tassets, "unauthorized target assets and sidecars refused", p);
+    p = tr_expect_ok(bad_tassets, "unauthorized target assets and sidecars refused", p);
     return p;
 }
 

@@ -1,4 +1,5 @@
-// # ooda-install Functional Suite - Positive-Trust Assertions
+// # ooda-install Functional Suite
+// Fixture: ooda-install functional test suite - Positive-Trust Assertions
 //
 // Logline: Positive assertions for ooda-install CLI parsing, cross-OS target mapping,
 //          selftest-sha, pure-.oo FS ops, and OOCARD1 capability card caching.
@@ -135,8 +136,9 @@ fn tf_test_card_cache(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap) -> 
     return p;
 }
 
-pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, _env: &EnvCap,
+pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     _args: List[String]) -> Result[Int, String] {
+    let _ep: Result[String, String] = env_get(env, "PATH");
     let p: Int = tf_test_parsing() + tf_test_targets() + tf_test_card_cache(fs_r, fs_w, sys);
     if p == 19 {
         println("PASS: ooda-install functional suite (19/19 assertions)");

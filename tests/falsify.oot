@@ -1,0 +1,13 @@
+# ooda-install behavioral falsification contract
+# Format: name|args_space_sep|expect_rc|must_contain|must_not_contain
+# Executed by `ooda-verify falsify` and `ooda-verify cycle` under PATH=/nonexistent + OODA_LEAK_CHECK=1.
+about_card|about --card|0|OOCARD1|error
+help|--help|0|openOODA installer|error
+version|--version|0|openOODA installer|error
+selftest_sha|--selftest-sha|0|selftest-sha|FAIL
+selftest_sig|--selftest-sig|0|selftest-sig|FAIL
+dry_run_desktop|--dry-run --yes --profile desktop --no-path|0|dry-run|FAIL
+unknown_flag|--bogus-flag-zzz|2|unknown|OOCARD1
+missing_pkg_arg|--pkg|2|missing|OOCARD1
+swallowed_pkg_arg|--pkg --group|2|ooda-install|OOCARD1
+traversal_prefix|--prefix ..|2|ooda-install|OOCARD1

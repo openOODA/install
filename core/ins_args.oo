@@ -102,6 +102,59 @@ fn ia_apply_kv(a: String, val: String, o0: InsOpts) -> InsOpts {
     return o;
 }
 
+fn ia_apply_bool(a: String, o0: InsOpts) -> Result[InsOpts, String] {
+    let mut o: InsOpts = o0;
+    if a == "--help" || a == "-h" {
+        o.action = "help";
+        return Ok(o);
+    }
+    if a == "--version" || a == "-V" {
+        o.action = "version";
+        return Ok(o);
+    }
+    if a == "--selftest-sha" {
+        o.action = "selftest-sha";
+        return Ok(o);
+    }
+    if a == "--selftest-sig" {
+        o.action = "selftest-sig";
+        return Ok(o);
+    }
+    if a == "--dry-run" {
+        o.dry_run = true;
+        return Ok(o);
+    }
+    if a == "--yes" || a == "-y" {
+        o.yes = true;
+        return Ok(o);
+    }
+    if a == "--minimal" {
+        o.minimal = true;
+        return Ok(o);
+    }
+    if a == "--desktop" {
+        o.desktop = true;
+        return Ok(o);
+    }
+    if a == "--ai" {
+        o.ai = true;
+        return Ok(o);
+    }
+    if a == "--os" {
+        o.os_flag = true;
+        return Ok(o);
+    }
+    if a == "--no-path" {
+        o.no_path = true;
+        return Ok(o);
+    }
+    if a == "--require-minisig" {
+        o.require_minisig = true;
+        return Ok(o);
+    }
+    return Err("not-bool");
+}
+
 pub fn ins_parse_args(args: List[String]) -> Result[InsOpts, String] {
     let mut o: InsOpts = InsOpts {
         action: "install", dry_run: false, yes: false, minimal: false,
@@ -121,52 +174,10 @@ pub fn ins_parse_args(args: List[String]) -> Result[InsOpts, String] {
     while i < n {
         let a: String = list_get(args, i);
         i = i + 1;
-        if a == "--help" || a == "-h" {
-            o.action = "help";
-            return Ok(o);
-        }
-        if a == "--version" || a == "-V" {
-            o.action = "version";
-            return Ok(o);
-        }
-        if a == "--selftest-sha" {
-            o.action = "selftest-sha";
-            return Ok(o);
-        }
-        if a == "--selftest-sig" {
-            o.action = "selftest-sig";
-            return Ok(o);
-        }
-        if a == "--dry-run" {
-            o.dry_run = true;
-            continue;
-        }
-        if a == "--yes" || a == "-y" {
-            o.yes = true;
-            continue;
-        }
-        if a == "--minimal" {
-            o.minimal = true;
-            continue;
-        }
-        if a == "--desktop" {
-            o.desktop = true;
-            continue;
-        }
-        if a == "--ai" {
-            o.ai = true;
-            continue;
-        }
-        if a == "--os" {
-            o.os_flag = true;
-            continue;
-        }
-        if a == "--no-path" {
-            o.no_path = true;
-            continue;
-        }
-        if a == "--require-minisig" {
-            o.require_minisig = true;
+        let bf: Result[InsOpts, String] = ia_apply_bool(a, o);
+        if bf.is_ok() {
+            o = bf.val;
+            if o.action != "install" { return Ok(o); }
             continue;
         }
         let kv: Result[Int, String] = ia_parse_kv(args, i, a, o);

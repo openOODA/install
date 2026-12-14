@@ -47,18 +47,20 @@ pub fn ins_cache_card(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, bin
 
 fn ie_verify_sums_sig(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir: String,
     sums: String, is_win: Bool, req_sig: Bool) -> Result[Void, String] {
-    let curl_bin: String = if is_win { "curl.exe" } else { "curl" };
+    let curl_bin: String = ins_curl_bin(is_win);
     let base: String = "https://github.com/openOODA/install/releases/latest/download/";
     let sig_dst: String = tmp_dir + "/SHA256SUMS.sig.tmp";
+    let url_ms: String = base + "SHA256SUMS.minisig";
+    let url_sg: String = base + "SHA256SUMS.sig";
     let mut sig_txt: String = "";
     let r1: Result[Int, String] = sys_exec_wait(sys, curl_bin,
-        ["-fsSL", "--max-time", "20", "-o", sig_dst, base + "SHA256SUMS.minisig"]);
+        ["-fsSL", "--max-time", "20", "-o", sig_dst, url_ms]);
     if r1.is_ok() && r1.val == 0 {
         let rd1: Result[String, String] = read_file(fs_r, sig_dst);
         if rd1.is_ok() { sig_txt = rd1.val; }
     } else {
         let r2: Result[Int, String] = sys_exec_wait(sys, curl_bin,
-            ["-fsSL", "--max-time", "20", "-o", sig_dst, base + "SHA256SUMS.sig"]);
+            ["-fsSL", "--max-time", "20", "-o", sig_dst, url_sg]);
         if r2.is_ok() && r2.val == 0 {
             let rd2: Result[String, String] = read_file(fs_r, sig_dst);
             if rd2.is_ok() { sig_txt = rd2.val; }
@@ -83,7 +85,7 @@ fn ie_fetch_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir:
     is_win: Bool, req_sig: Bool) -> Result[String, String] {
     let url: String = "https://github.com/openOODA/install/releases/latest/download/SHA256SUMS";
     let dst: String = tmp_dir + "/SHA256SUMS.tmp";
-    let curl_bin: String = if is_win { "curl.exe" } else { "curl" };
+    let curl_bin: String = ins_curl_bin(is_win);
     let cr: Result[Int, String] = sys_exec_wait(sys, curl_bin,
         ["-fsSL", "--max-time", "30", "-o", dst, url]);
     if cr.is_err() || cr.val != 0 {
@@ -99,14 +101,14 @@ fn ie_fetch_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir:
     return Ok(rd.val);
 }
 
-fn ie_install_write(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp: String,
+fn ie_install_write(fs_r: &FsReadCap, fs_w: &FsWriteCap, tmp: String,
     dest: String, dest_nm: String, exp: String, is_win: Bool) -> Result[String, String] {
     let rd: Result[String, String] = read_file(fs_r, tmp);
     if rd.is_err() {
         let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err("cannot read downloaded asset: " + dest_nm);
     }
-    let vr: Result[String, String] = ins_sha256_verify(exp, rd.val);
+    let vr: Result[String, String] = ins_digest_verify(exp, rd.val);
     if vr.is_err() {
         let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err(vr.err);
@@ -119,7 +121,6 @@ fn ie_install_write(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp: 
         let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err(rp.err);
     }
-    let _s: &ProcessCap = sys;
     return Ok(vr.val);
 }
 
@@ -138,14 +139,14 @@ pub fn ins_install_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, pr
     if exp_r.is_err() { return Err(exp_r.err); }
     let tmp: String = dest + ".tmp";
     let url: String = "https://github.com/openOODA/install/releases/latest/download/" + asset;
-    let curl_bin: String = if is_win { "curl.exe" } else { "curl" };
+    let curl_bin: String = ins_curl_bin(is_win);
     let dl: Result[Int, String] = sys_exec_wait(sys, curl_bin,
         ["-fsSL", "--max-time", "120", "-o", tmp, url]);
     if dl.is_err() || dl.val != 0 {
         let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err("download failed: " + asset);
     }
-    let wr: Result[String, String] = ie_install_write(fs_r, fs_w, sys, tmp, dest, dest_nm,
+    let wr: Result[String, String] = ie_install_write(fs_r, fs_w, tmp, dest, dest_nm,
         exp_r.val, is_win);
     if wr.is_err() { return Err(wr.err); }
     if !str_ends_with(dest_nm, ".a") {
@@ -188,11 +189,17 @@ pub fn ins_run(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvC
         if ir.is_err() { return Err(ir.err); }
         i = i + 1;
     }
-    let br1: Result[String, String] = ins_install_bundle(fs_r, fs_w, sys, prefix,
-        "ooda-standard-linux-x86_64.tar.gz", prefix + "/ooda-standard", sums, is_win, opts.dry_run);
+    let b1: BundleSpec = BundleSpec {
+        prefix: prefix, asset: "ooda-standard-linux-x86_64.tar.gz",
+        dest_dir: prefix + "/ooda-standard", sums: sums, is_win: is_win, dry_run: opts.dry_run
+    };
+    let br1: Result[String, String] = ins_install_bundle(fs_r, fs_w, sys, b1);
     if br1.is_err() { return Err(br1.err); }
-    let br2: Result[String, String] = ins_install_bundle(fs_r, fs_w, sys, prefix,
-        "openooda-codex-linux-x86_64.tar.gz", prefix, sums, is_win, opts.dry_run);
+    let b2: BundleSpec = BundleSpec {
+        prefix: prefix, asset: "openooda-codex-linux-x86_64.tar.gz",
+        dest_dir: prefix, sums: sums, is_win: is_win, dry_run: opts.dry_run
+    };
+    let br2: Result[String, String] = ins_install_bundle(fs_r, fs_w, sys, b2);
     if br2.is_err() { return Err(br2.err); }
     let pr_w: Result[String, String] = ins_wire_path(fs_r, fs_w, env, prefix, is_win,
         opts.no_path, opts.dry_run);
