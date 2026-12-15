@@ -50,7 +50,7 @@ pub fn ins_install_bundle(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap,
     let exp_r: Result[String, String] = ins_sums_lookup(spec.sums, spec.asset);
     if exp_r.is_err() { return Err(exp_r.err); }
     let tmp: String = spec.prefix + "/bin/" + spec.asset + ".tmp";
-    let url: String = "https://github.com/openOODA/install/releases/latest/download/" + spec.asset;
+    let url: String = "https://github.com/openOODA/install/releases/download/hub/" + spec.asset;
     let curl_bin: String = ins_curl_bin(spec.is_win);
     let dl: Result[Int, String] = sys_exec_wait(sys, curl_bin,
         ["-fsSL", "--max-time", "180", "-o", tmp, url]);

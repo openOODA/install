@@ -48,7 +48,7 @@ pub fn ins_cache_card(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, bin
 fn ie_verify_sums_sig(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir: String,
     sums: String, is_win: Bool, req_sig: Bool) -> Result[Void, String] {
     let curl_bin: String = ins_curl_bin(is_win);
-    let base: String = "https://github.com/openOODA/install/releases/latest/download/";
+    let base: String = "https://github.com/openOODA/install/releases/download/hub/";
     let sig_dst: String = tmp_dir + "/SHA256SUMS.sig.tmp";
     let url_ms: String = base + "SHA256SUMS.minisig";
     let url_sg: String = base + "SHA256SUMS.sig";
@@ -83,7 +83,7 @@ fn ie_verify_sums_sig(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp
 
 fn ie_fetch_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir: String,
     is_win: Bool, req_sig: Bool) -> Result[String, String] {
-    let url: String = "https://github.com/openOODA/install/releases/latest/download/SHA256SUMS";
+    let url: String = "https://github.com/openOODA/install/releases/download/hub/SHA256SUMS";
     let dst: String = tmp_dir + "/SHA256SUMS.tmp";
     let curl_bin: String = ins_curl_bin(is_win);
     let cr: Result[Int, String] = sys_exec_wait(sys, curl_bin,
@@ -138,7 +138,7 @@ pub fn ins_install_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, pr
     let exp_r: Result[String, String] = ins_sums_lookup(sums, asset);
     if exp_r.is_err() { return Err(exp_r.err); }
     let tmp: String = dest + ".tmp";
-    let url: String = "https://github.com/openOODA/install/releases/latest/download/" + asset;
+    let url: String = "https://github.com/openOODA/install/releases/download/hub/" + asset;
     let curl_bin: String = ins_curl_bin(is_win);
     let dl: Result[Int, String] = sys_exec_wait(sys, curl_bin,
         ["-fsSL", "--max-time", "120", "-o", tmp, url]);
