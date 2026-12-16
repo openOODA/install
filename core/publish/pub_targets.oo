@@ -25,7 +25,10 @@ fn pt_field(src: String, key: String) -> String {
 pub fn pub_target_asset(pkg: String, tgt: String) -> String {
     if tgt == "openooda" { return pkg + "-openooda-x86_64"; }
     if tgt == "linux" { return pkg + "-linux-x86_64"; }
-    if tgt == "windows" { return pkg + "-windows-x86_64.exe"; }
+    if tgt == "windows" {
+        if pkg == "ooda-screensaver" { return pkg + "-windows-x86_64.scr"; }
+        return pkg + "-windows-x86_64.exe";
+    }
     return "";
 }
 
@@ -64,7 +67,13 @@ pub fn pub_pkg_targets(fs_r: &FsReadCap, repo: String) -> List[String] {
 
 pub fn pub_target_cands(pkg: String, tgt: String) -> List[String] {
     if tgt == "openooda" { return [pkg + "-openooda-x86_64"]; }
-    if tgt == "windows" { return [pkg + "-windows-x86_64.exe", pkg + ".exe"]; }
+    if tgt == "windows" {
+        if pkg == "ooda-screensaver" {
+            return [pkg + "-windows-x86_64.scr", pkg + ".scr",
+                pkg + "-windows-x86_64.exe", pkg + ".exe"];
+        }
+        return [pkg + "-windows-x86_64.exe", pkg + ".exe"];
+    }
     if tgt != "linux" { return list_new(); }
     if pkg == "ooda-compiler" { return ["ooda-compiler", "oodac"]; }
     if pkg == "ooda-runtime" { return ["libooda-runtime.a"]; }
@@ -86,6 +95,7 @@ pub fn pub_is_target_asset(name: String) -> Bool {
     if str_ends_with(base, "-openooda-x86_64") { end = chars_len(base) - 16; }
     if str_ends_with(base, "-linux-x86_64") { end = chars_len(base) - 13; }
     if str_ends_with(base, "-windows-x86_64.exe") { end = chars_len(base) - 19; }
+    if str_ends_with(base, "-windows-x86_64.scr") { end = chars_len(base) - 19; }
     if end == 0 { return false; }
     if base == "ooda-openooda-x86_64" || base == "ooda-linux-x86_64" ||
         base == "ooda-windows-x86_64.exe" { return true; }

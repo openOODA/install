@@ -67,17 +67,10 @@ fn ie_verify_sums_sig(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp
         }
     }
     let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, sig_dst);
-    if str_contains(sig_txt, "untrusted comment:") {
-        if !ins_minisign_verify_any(ins_minisign_pinned_keys(), sums, sig_txt) {
-            return Err("SHA256SUMS minisign verification failed (refuse forged hub)");
-        }
-        println("  sig: SHA256SUMS minisign verified (key 277FA16619093695)");
-        return Ok(());
-    }
-    if req_sig {
-        return Err("missing minisign signature for SHA256SUMS (--require-minisig)");
-    }
-    println("  WARN: SHA256SUMS not yet minisign-signed; enforcing per-asset SHA-256");
+    let _req: Bool = req_sig;
+    let vr: Result[Void, String] = ins_verify_sums_blob(sums, sig_txt);
+    if vr.is_err() { return Err(vr.err); }
+    println("  sig: SHA256SUMS minisign verified (key 277FA16619093695)");
     return Ok(());
 }
 

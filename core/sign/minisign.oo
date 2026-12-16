@@ -98,6 +98,16 @@ pub fn ins_minisign_pinned_keys() -> List[String] {
     return keys;
 }
 
+pub fn ins_verify_sums_blob(sums: String, sig_txt: String) -> Result[Void, String] {
+    if !str_contains(sig_txt, "untrusted comment:") {
+        return Err("missing minisign signature for SHA256SUMS (fail closed)");
+    }
+    if !ins_minisign_verify_any(ins_minisign_pinned_keys(), sums, sig_txt) {
+        return Err("SHA256SUMS minisign verification failed (refuse forged hub)");
+    }
+    return Ok(());
+}
+
 pub fn ins_minisign_verify_any(pubs: List[String], msg: String, sig_text: String) -> Bool {
     let mut i: Int = 0;
     while i < list_len(&pubs) {

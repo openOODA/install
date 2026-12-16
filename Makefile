@@ -24,7 +24,7 @@ ENV := OO_LIST_AMBIENT_QUOTA=$(OO_LIST_AMBIENT_QUOTA) OO_LINT_ROOTS=$(CURDIR) \
 	OODA_RUNTIME_ROOT=$(OODA_RUNTIME_ROOT) OODA_STANDARD_ROOT=$(OODA_STANDARD_ROOT)
 SRC := $(shell find . -name '*.oo' -not -path './.git/*' -not -path './.ooda-cache/*' -not -path './bin/*' -not -path './dist/*' | sort)
 
-.PHONY: all build build-openooda build-windows publish-bin install-bin install-win64 test check clean
+.PHONY: all build build-openooda build-windows publish-bin install-bin install-win64 test check verify clean
 
 all: build test
 
@@ -88,6 +88,8 @@ test: build
 	@rc=0; out=$$($(ENV) ./$(IB) --pkg 2>/dev/null) || rc=$$?; [ "$$rc" = "2" ] && [ -z "$$out" ] && echo "PASS: --pkg missing arg refused (exit 2, stdout 0B)"
 	@rc=0; out=$$($(ENV) ./$(IB) --pkg --group 2>/dev/null) || rc=$$?; [ "$$rc" = "2" ] && [ -z "$$out" ] && echo "PASS: --pkg swallowed flag refused (exit 2, stdout 0B)"
 	@echo "ALL TESTS PASSED"
+
+verify: check test
 
 check:
 	@for f in $(SRC); do $(ENV) $(RESOLVED_COMP) check "$$f" > /dev/null || exit 1; done

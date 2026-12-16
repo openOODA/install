@@ -82,8 +82,8 @@ jobs:
             done
             printf '%s\n' $out | awk 'NF && !seen[$0]++'
           }
-          expand all > /tmp/pkgs.txt
-          echo "canonical packages: $(wc -l < /tmp/pkgs.txt)"
+          expand all > $RUNNER_TEMP/pkgs.txt
+          echo "canonical packages: $(wc -l < $RUNNER_TEMP/pkgs.txt)"
 
           FORCED="${{ inputs.package }}"
           [ "$FORCED" = "null" ] && FORCED=""
@@ -96,45 +96,45 @@ jobs:
             done
           }
           ORGS="openOODA-core openOODA-system openOODA-apps openOODA-games"
-          : > /tmp/repo-map.txt
+          : > $RUNNER_TEMP/repo-map.txt
           for org in $ORGS; do
             gh_retry gh api "orgs/$org/repos?per_page=100" --paginate -q '.[] | select(.archived == false) | .name' | while read -r r; do
-              printf '%s %s/%s\n' "$r" "$org" "$r" >> /tmp/repo-map.txt
+              printf '%s %s/%s\n' "$r" "$org" "$r" >> $RUNNER_TEMP/repo-map.txt
             done
           done
           declare -A REPO_OF=()
           while read -r name orgrepo; do
-            if grep -qx "$name" /tmp/pkgs.txt; then REPO_OF[$name]="$orgrepo"; fi
-          done < /tmp/repo-map.txt
+            if grep -qx "$name" $RUNNER_TEMP/pkgs.txt; then REPO_OF[$name]="$orgrepo"; fi
+          done < $RUNNER_TEMP/repo-map.txt
 
           # Query master SHA (only the target repo when single-package dispatch).
           {
             echo 'query {'
             i=0
-            for pkg in $(cat /tmp/pkgs.txt); do
+            for pkg in $(cat $RUNNER_TEMP/pkgs.txt); do
               if [ -n "$FORCED" ] && [ "$FORCED" != "all" ] && [ "$pkg" != "$FORCED" ]; then continue; fi
               repo="${REPO_OF[$pkg]:-}"
               [ -z "$repo" ] && continue
               org="${repo%%/*}"; name="${repo##*/}"
               printf 'r%d: repository(owner:"%s",name:"%s") { object(expression:"master") { ... on Commit { oid } } }\n' "$i" "$org" "$name"
-              printf '%s\n' "$i $pkg $repo" >> /tmp/gql-index.txt
+              printf '%s\n' "$i $pkg $repo" >> $RUNNER_TEMP/gql-index.txt
               i=$((i+1))
             done
             echo '}'
-          } > /tmp/shas.graphql
-          gh_retry gh api graphql -f query="$(cat /tmp/shas.graphql)" > /tmp/shas.json
-          : > /tmp/current-sha.txt
+          } > $RUNNER_TEMP/shas.graphql
+          gh_retry gh api graphql -f query="$(cat $RUNNER_TEMP/shas.graphql)" > $RUNNER_TEMP/shas.json
+          : > $RUNNER_TEMP/current-sha.txt
           while read -r i pkg repo; do
-            sha="$(jq -r ".data.r$i.object.oid // empty" /tmp/shas.json)"
-            [ -n "$sha" ] && printf '%s %s %s\n' "$pkg" "$repo" "$sha" >> /tmp/current-sha.txt
-          done < /tmp/gql-index.txt
+            sha="$(jq -r ".data.r$i.object.oid // empty" $RUNNER_TEMP/shas.json)"
+            [ -n "$sha" ] && printf '%s %s %s\n' "$pkg" "$repo" "$sha" >> $RUNNER_TEMP/current-sha.txt
+          done < $RUNNER_TEMP/gql-index.txt
 
-          LEDGER=/tmp/COMMIT_LEDGER.json
+          LEDGER=$RUNNER_TEMP/COMMIT_LEDGER.json
           if [ -f COMMIT_LEDGER ]; then cp COMMIT_LEDGER "$LEDGER"; else echo '{}' > "$LEDGER"; fi
           command -v ld.lld >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y lld; }
           TAG="$(gh api repos/$RELEASE_REPO/releases/latest -q .tag_name)"
           echo "release tag: $TAG"
-          gh release view "$TAG" -R "$RELEASE_REPO" --json assets -q '.assets[].name' | sort > /tmp/release-assets.txt
+          gh release view "$TAG" -R "$RELEASE_REPO" --json assets -q '.assets[].name' | sort > $RUNNER_TEMP/release-assets.txt
 
           manifest_targets() {
             local p="$1" mp="" raw=""
@@ -162,7 +162,7 @@ jobs:
 
           FORCED="${{ inputs.package }}"
           [ "$FORCED" = "null" ] && FORCED=""
-          : > /tmp/changed.txt
+          : > $RUNNER_TEMP/changed.txt
           while read -r pkg repo sha; do
             old="$(jq -r --arg k "$repo" '.[$k] // empty' "$LEDGER")"
             need=0
@@ -174,13 +174,13 @@ jobs:
               IFS=',' read -r -a tgts <<< "$(manifest_targets "$pkg")"
               for t in "${tgts[@]}"; do
                 asset="$(pkg_target_asset "$pkg" "$t")"
-                [ -n "$asset" ] && { grep -qx "$asset" /tmp/release-assets.txt || need=1; }
+                [ -n "$asset" ] && { grep -qx "$asset" $RUNNER_TEMP/release-assets.txt || need=1; }
               done
             fi
-            if [ "$need" = "1" ]; then printf '%s %s %s\n' "$pkg" "$repo" "$sha" >> /tmp/changed.txt; fi
-          done < /tmp/current-sha.txt
+            if [ "$need" = "1" ]; then printf '%s %s %s\n' "$pkg" "$repo" "$sha" >> $RUNNER_TEMP/changed.txt; fi
+          done < $RUNNER_TEMP/current-sha.txt
 
-          n=$(wc -l < /tmp/changed.txt | tr -d ' ')
+          n=$(wc -l < $RUNNER_TEMP/changed.txt | tr -d ' ')
           echo "changed/missing: $n"
           if [ "$n" = "0" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
 
@@ -207,8 +207,8 @@ jobs:
           mv -f "$BOOTSTRAP/ooda-compiler-linux-x86_64" "$BOOTSTRAP/ooda-compiler"
           chmod +x "$BOOTSTRAP/ooda-compiler"
           mkdir -p "$HOME/.openooda/bin" "$WORK_ROOT"
-          cp -f "$BOOTSTRAP"/libooda-runtime*.a "$HOME/.openooda/bin/"
-          cp -f "$BOOTSTRAP/ooda-compiler" "$HOME/.openooda/bin/ooda-compiler"
+          cp --remove-destination "$BOOTSTRAP"/libooda-runtime*.a "$HOME/.openooda/bin/"
+          cp --remove-destination "$BOOTSTRAP/ooda-compiler" "$HOME/.openooda/bin/ooda-compiler"
           git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/openOODA-core/ooda-standard.git" "$HOME/.openooda/ooda-standard" >/dev/null 2>&1
           ln -sfn "$HOME/.openooda/ooda-standard" "$WORK_ROOT/ooda-standard"
           test -f "$HOME/.openooda/ooda-standard/core/anchor.oo" && echo "bootstrap ready"
@@ -227,7 +227,7 @@ jobs:
           mkdir -p "$WORK_ROOT" "$OUT_ROOT"
           command -v ld.lld >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y lld; }
           command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1 || { sudo apt-get install -y mingw-w64; }
-          : > /tmp/built.txt
+          : > $RUNNER_TEMP/built.txt
           bin_candidates() {
             case "$1" in
               ooda-compiler)   printf 'ooda-compiler\noodac\n';;
@@ -265,7 +265,7 @@ jobs:
                   -czf "$OUT_ROOT/ooda-standard-linux-x86_64.tar.gz.tmp" . && [ -s "$OUT_ROOT/ooda-standard-linux-x86_64.tar.gz.tmp" ]; then
                 chmod 0644 "$OUT_ROOT/ooda-standard-linux-x86_64.tar.gz.tmp"
                 mv -f "$OUT_ROOT/ooda-standard-linux-x86_64.tar.gz.tmp" "$OUT_ROOT/ooda-standard-linux-x86_64.tar.gz"
-                printf '%s %s %s %s %s %s\n' "$pkg" "$repo" "$built_sha" "$pkg_ver" "$pkg_caps" "$pkg_deps" >> /tmp/built.txt
+                printf '%s %s %s %s %s %s\n' "$pkg" "$repo" "$built_sha" "$pkg_ver" "$pkg_caps" "$pkg_deps" >> $RUNNER_TEMP/built.txt
                 echo "staged ooda-standard -> ooda-standard-linux-x86_64.tar.gz"
               else
                 rm -f "$OUT_ROOT/ooda-standard-linux-x86_64.tar.gz.tmp"
@@ -298,12 +298,12 @@ jobs:
                     # an assignment prefix, so the shell would try to execute it.
                     OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
                       OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
-                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 \
+                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 \
                       env $RUNTIME_ENV make build >/dev/null 2>&1 || \
                     OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
                       OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
-                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 \
-                      env $RUNTIME_ENV make >/dev/null 2>&1 || true
+                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 \
+                      env $RUNTIME_ENV make >/dev/null 2>&1 || :
                   fi
                   bin=""
                   while IFS= read -r cand; do
@@ -313,18 +313,18 @@ jobs:
                   done < <(bin_candidates "$pkg")
                   if [ -n "$bin" ]; then
                     asset="$pkg-linux-x86_64"; [ "$pkg" = "ooda-runtime" ] && asset="libooda-runtime.a"
-                    cp -f "$WORK_ROOT/$pkg/$bin" "$OUT_ROOT/$asset"
-                    if [ "$pkg" != "ooda-runtime" ]; then strip --strip-all "$OUT_ROOT/$asset" || true; fi
+                    cp --remove-destination "$WORK_ROOT/$pkg/$bin" "$OUT_ROOT/$asset"
+                    if [ "$pkg" != "ooda-runtime" ]; then strip --strip-all "$OUT_ROOT/$asset" || :; fi
                     if [ "$pkg" = "ooda-runtime" ] && [ -f "$WORK_ROOT/$pkg/dist/ooda-runtime" ]; then
-                      cp -f "$WORK_ROOT/$pkg/dist/ooda-runtime" "$OUT_ROOT/ooda-runtime-linux-x86_64"
-                      strip --strip-all "$OUT_ROOT/ooda-runtime-linux-x86_64" || true
+                      cp --remove-destination "$WORK_ROOT/$pkg/dist/ooda-runtime" "$OUT_ROOT/ooda-runtime-linux-x86_64"
+                      strip --strip-all "$OUT_ROOT/ooda-runtime-linux-x86_64" || :
                     fi
                     if [ "$pkg" = "ooda-runtime" ] && [ -s "$WORK_ROOT/$pkg/core/sec/cap/cap_table.oot" ]; then
-                      cp -f "$WORK_ROOT/$pkg/core/sec/cap/cap_table.oot" "$OUT_ROOT/cap_table.oot"
+                      cp --remove-destination "$WORK_ROOT/$pkg/core/sec/cap/cap_table.oot" "$OUT_ROOT/cap_table.oot"
                     fi
                     if [ "$pkg" = "ooda-runtime" ]; then
                       for rlib in "$WORK_ROOT/$pkg"/core/lib/libooda-runtime-*.a "$WORK_ROOT/$pkg"/dist/libooda-runtime-*.a; do
-                        [ -f "$rlib" ] && [ -s "$rlib" ] && cp -f "$rlib" "$OUT_ROOT/$(basename "$rlib")"
+                        [ -f "$rlib" ] && [ -s "$rlib" ] && cp --remove-destination "$rlib" "$OUT_ROOT/$(basename "$rlib")"
                       done
                     fi
                     echo "built $pkg (linux) -> $asset"
@@ -337,23 +337,23 @@ jobs:
                   if [ -f Makefile ] && grep -qE '^build-openooda:' Makefile; then
                     OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
                       OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
-                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 OODA_LOCAL_ONLY=1 \
-                      env $RUNTIME_ENV make build-openooda >/dev/null 2>&1 || true
+                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_LOCAL_ONLY=1 \
+                      env $RUNTIME_ENV make build-openooda >/dev/null 2>&1 || :
                   else
                     mkdir -p dist
                     OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
                       OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
                       OODA_RUNTIME_ROOT="$HOME/.openooda/bin" \
-                      OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 OODA_LOCAL_ONLY=1 \
-                      "$BOOTSTRAP/ooda-compiler" build --target x86_64-openooda "$pkg_entry" -o "dist/$pkg-openooda-x86_64" >/dev/null 2>&1 || true
+                      OO_LIST_AMBIENT_QUOTA=34359738368 OODA_LOCAL_ONLY=1 \
+                      "$BOOTSTRAP/ooda-compiler" build --target x86_64-openooda "$pkg_entry" -o "dist/$pkg-openooda-x86_64" >/dev/null 2>&1 || :
                   fi
                   obin=""
                   for rel in "dist/$pkg-openooda-x86_64" "bin/$pkg-openooda-x86_64"; do
                     if [ -f "$rel" ] && [ -s "$rel" ]; then obin="$rel"; break; fi
                   done
                   if [ -n "$obin" ]; then
-                    cp -f "$WORK_ROOT/$pkg/$obin" "$OUT_ROOT/$pkg-openooda-x86_64"
-                    strip --strip-all "$OUT_ROOT/$pkg-openooda-x86_64" || true
+                    cp --remove-destination "$WORK_ROOT/$pkg/$obin" "$OUT_ROOT/$pkg-openooda-x86_64"
+                    strip --strip-all "$OUT_ROOT/$pkg-openooda-x86_64" || :
                     echo "built $pkg (openooda) -> $pkg-openooda-x86_64"
                   else
                     echo "error: no openooda binary produced for $pkg" >&2
@@ -364,22 +364,22 @@ jobs:
                   if [ -f Makefile ] && grep -qE '^build-windows:' Makefile; then
                     OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
                       OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
-                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 OODA_LOCAL_ONLY=1 \
-                      env $RUNTIME_ENV make build-windows > /tmp/win-build-$pkg.log 2>&1 || { echo "windows build failed for $pkg:"; tail -20 /tmp/win-build-$pkg.log; }
+                      BOOTSTRAP_FIXED_POINT=0 OO_LIST_AMBIENT_QUOTA=34359738368 OODA_LOCAL_ONLY=1 \
+                      env $RUNTIME_ENV make build-windows > $RUNNER_TEMP/win-build-$pkg.log 2>&1 || { echo "windows build failed for $pkg:"; tail -20 $RUNNER_TEMP/win-build-$pkg.log; }
                   else
                     mkdir -p dist
                     OODA_COMPILER="$BOOTSTRAP/ooda-compiler" OODA_COMPILER_BIN="$BOOTSTRAP/ooda-compiler" \
                       OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
                       OODA_RUNTIME_ROOT="$HOME/.openooda/bin" \
-                      OO_LIST_AMBIENT_QUOTA=34359738368 OODA_NO_JAIL=1 OODA_LOCAL_ONLY=1 \
-                      "$BOOTSTRAP/ooda-compiler" build --target x86_64-w64-mingw32 "$pkg_entry" -o "dist/$pkg-windows-x86_64.exe" >/dev/null 2>&1 || true
+                      OO_LIST_AMBIENT_QUOTA=34359738368 OODA_LOCAL_ONLY=1 \
+                      "$BOOTSTRAP/ooda-compiler" build --target x86_64-w64-mingw32 "$pkg_entry" -o "dist/$pkg-windows-x86_64.exe" >/dev/null 2>&1 || :
                   fi
                   wbin=""
                   for rel in "dist/$pkg-windows-x86_64.exe" "bin/$pkg-windows-x86_64.exe" "dist/$pkg.exe" "bin/$pkg.exe"; do
                     if [ -f "$rel" ] && [ -s "$rel" ]; then wbin="$rel"; break; fi
                   done
                   if [ -n "$wbin" ]; then
-                    cp -f "$WORK_ROOT/$pkg/$wbin" "$OUT_ROOT/$pkg-windows-x86_64.exe"
+                    cp --remove-destination "$WORK_ROOT/$pkg/$wbin" "$OUT_ROOT/$pkg-windows-x86_64.exe"
                     echo "built $pkg (windows) -> $pkg-windows-x86_64.exe"
                   else
                     echo "error: no windows binary produced for $pkg" >&2
@@ -388,10 +388,10 @@ jobs:
                   ;;
               esac
             done
-            printf '%s %s %s %s %s %s\n' "$pkg" "$repo" "$built_sha" "$pkg_ver" "$pkg_caps" "$pkg_deps" >> /tmp/built.txt
+            printf '%s %s %s %s %s %s\n' "$pkg" "$repo" "$built_sha" "$pkg_ver" "$pkg_caps" "$pkg_deps" >> $RUNNER_TEMP/built.txt
             cd /
             rm -rf "$WORK_ROOT/$pkg" "$WORK_ROOT/ooda-compiler"
-          done < /tmp/changed.txt
+          done < $RUNNER_TEMP/changed.txt
           echo "build pass complete"
 
       - name: Publish release assets and master SHA256SUMS
@@ -409,10 +409,10 @@ jobs:
           OUT_ROOT="$HOME/.openooda/hub-out"
           command -v ld.lld >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y lld; }
           TAG="$(gh api repos/$RELEASE_REPO/releases/latest -q .tag_name)"
-          mkdir -p "$OUT_ROOT" /tmp/prev-out
-          gh release download "$TAG" -R "$RELEASE_REPO" -D /tmp/prev-out --clobber
-          cp -f "$OUT_ROOT"/* /tmp/prev-out/
-          : > /tmp/keep-assets.txt
+          mkdir -p "$OUT_ROOT" $RUNNER_TEMP/prev-out
+          gh release download "$TAG" -R "$RELEASE_REPO" -D $RUNNER_TEMP/prev-out --clobber
+          cp --remove-destination "$OUT_ROOT"/* $RUNNER_TEMP/prev-out/
+          : > $RUNNER_TEMP/keep-assets.txt
           while read -r pkg; do
             tgts="linux"
             for mf in catalog/layers/*/"$pkg"/manifest; do
@@ -425,17 +425,17 @@ jobs:
             IFS=',' read -r -a tarr <<< "$tgts"
             for t in "${tarr[@]}"; do
               case "$t" in
-                openooda) printf '%s-openooda-x86_64\n' "$pkg" >> /tmp/keep-assets.txt ;;
+                openooda) printf '%s-openooda-x86_64\n' "$pkg" >> $RUNNER_TEMP/keep-assets.txt ;;
                 linux)
                   asset="$pkg-linux-x86_64"
                   [ "$pkg" = "ooda-runtime" ] && asset="libooda-runtime.a"
                   [ "$pkg" = "ooda-standard" ] && asset="ooda-standard-linux-x86_64.tar.gz"
-                  printf '%s\n' "$asset" >> /tmp/keep-assets.txt
+                  printf '%s\n' "$asset" >> $RUNNER_TEMP/keep-assets.txt
                   ;;
-                windows) printf '%s-windows-x86_64.exe\n' "$pkg" >> /tmp/keep-assets.txt ;;
+                windows) printf '%s-windows-x86_64.exe\n' "$pkg" >> $RUNNER_TEMP/keep-assets.txt ;;
               esac
             done
-          done < /tmp/pkgs.txt
+          done < $RUNNER_TEMP/pkgs.txt
           printf '%s\n' \
             "ooda-package-linux-x86_64.tar.gz" \
             "ooda-runtime-linux-x86_64" \
@@ -443,37 +443,37 @@ jobs:
             "openooda-linux-x86_64" \
             "openooda-codex-linux-x86_64.tar.gz" \
             "ooda-os-x86_64.iso" \
-            "ooda-buildbox-x86_64.tar.gz" >> /tmp/keep-assets.txt
-          for f in /tmp/prev-out/libooda-runtime*.a; do
+            "ooda-buildbox-x86_64.tar.gz" >> $RUNNER_TEMP/keep-assets.txt
+          for f in $RUNNER_TEMP/prev-out/libooda-runtime*.a; do
             [ -e "$f" ] || continue
-            printf '%s\n' "$(basename "$f")" >> /tmp/keep-assets.txt
+            printf '%s\n' "$(basename "$f")" >> $RUNNER_TEMP/keep-assets.txt
           done
-          for f in /tmp/prev-out/*; do
+          for f in $RUNNER_TEMP/prev-out/*; do
             [ -e "$f" ] || continue
             base="$(basename "$f")"
-            if ! grep -qx "$base" /tmp/keep-assets.txt; then rm -f "$f"; fi
+            if ! grep -qx "$base" $RUNNER_TEMP/keep-assets.txt; then rm -f "$f"; fi
           done
-          rm -f /tmp/prev-out/SHA256SUMS /tmp/prev-out/SHA256SUMS.sig /tmp/prev-out/SHA256SUMS.minisig
-          ( cd /tmp/prev-out && find . -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort | xargs -r sha256sum > "$OUT_ROOT/SHA256SUMS" )
-          ( cd /tmp/prev-out && sha256sum -c "$OUT_ROOT/SHA256SUMS" --quiet ) && echo "sums self-check OK"
+          rm -f $RUNNER_TEMP/prev-out/SHA256SUMS $RUNNER_TEMP/prev-out/SHA256SUMS.sig $RUNNER_TEMP/prev-out/SHA256SUMS.minisig
+          ( cd $RUNNER_TEMP/prev-out && find . -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort | xargs -r sha256sum > "$OUT_ROOT/SHA256SUMS" )
+          ( cd $RUNNER_TEMP/prev-out && sha256sum -c "$OUT_ROOT/SHA256SUMS" --quiet ) && echo "sums self-check OK"
           test -s "$OUT_ROOT/SHA256SUMS"
           if [ -n "${OODA_HUB_MINISIGN_KEY:-}" ]; then
             PM_SIGNER=""
             if [ -f "$OUT_ROOT/ooda-package-linux-x86_64" ]; then
               PM_SIGNER="$OUT_ROOT/ooda-package-linux-x86_64"
-            elif [ -f /tmp/prev-out/ooda-package-linux-x86_64 ]; then
-              PM_SIGNER="/tmp/prev-out/ooda-package-linux-x86_64"
+            elif [ -f $RUNNER_TEMP/prev-out/ooda-package-linux-x86_64 ]; then
+              PM_SIGNER="$RUNNER_TEMP/prev-out/ooda-package-linux-x86_64"
             fi
             test -n "$PM_SIGNER"
             chmod +x "$PM_SIGNER"
             MS_SK="$(mktemp)"
-            trap 'rm -f "$MS_SK" /tmp/prev-out/SHA256SUMS*' EXIT
+            trap 'rm -f "$MS_SK" $RUNNER_TEMP/prev-out/SHA256SUMS*' EXIT
             printf '%s\n' "$OODA_HUB_MINISIGN_KEY" > "$MS_SK"
             chmod 600 "$MS_SK"
             "$PM_SIGNER" bot --sign-sums "$OUT_ROOT/SHA256SUMS" --key "$MS_SK" --out "$OUT_ROOT/SHA256SUMS.minisig"
             rm -f "$MS_SK"
           fi
-          rm -rf /tmp/prev-out
+          rm -rf $RUNNER_TEMP/prev-out
           gh release upload "$TAG" "$OUT_ROOT"/* --clobber -R "$RELEASE_REPO"
           echo "published $(find "$OUT_ROOT" -maxdepth 1 -type f | wc -l) updated assets"
 
@@ -519,16 +519,16 @@ jobs:
                       out[k] = v
               return out
 
-          merged = json.load(open('/tmp/COMMIT_LEDGER.json'))
+          merged = json.load(open(os.environ['RUNNER_TEMP'] + '/COMMIT_LEDGER.json'))
           pkg2repo = {}
-          for line in open('/tmp/repo-map.txt'):
+          for line in open(os.environ['RUNNER_TEMP'] + '/repo-map.txt'):
               p = line.split()
               if len(p) == 2:
                   pkg2repo[p[0]] = p[1]
           # What this run built, and what each package declares at the commit
           # this index attests.
           built = {}
-          for line in open('/tmp/built.txt'):
+          for line in open(os.environ['RUNNER_TEMP'] + '/built.txt'):
               p = line.split()
               if len(p) >= 6:
                   built[p[0]] = {"repo": p[1], "sha": p[2], "ver": p[3], "caps": p[4], "deps": p[5]}
@@ -538,7 +538,7 @@ jobs:
               if b["sha"]:
                   merged[b["repo"]] = b["sha"]
           resolved = {}
-          for line in open('/tmp/current-sha.txt'):
+          for line in open(os.environ['RUNNER_TEMP'] + '/current-sha.txt'):
               p = line.split()
               if len(p) == 3:
                   resolved[p[0]] = p[2]
@@ -606,21 +606,16 @@ jobs:
               if not name or not tcsv or not ver:
                   continue
               new_sha = {}
-              new_sig = {}
               for t in [x.strip() for x in tcsv.split(",") if x.strip()]:
                   asset = tgt_asset(name, t)
                   tsha = sums.get(asset, kv.get("sha256." + t, ""))
                   if asset and tsha:
                       new_sha["sha256." + t] = tsha
-                      msg = ("%s|%s|%s|%s" % (name, ver, asset, tsha)).encode()
-                      new_sig["sig." + t] = hmac.new(b"ooda-local-pm", msg, hashlib.sha256).hexdigest()
               out_lines = []
               for ln in lines:
                   k = ln.split("=", 1)[0] if "=" in ln else ""
                   if k in new_sha:
                       out_lines.append("%s=%s" % (k, new_sha[k]))
-                  elif k in new_sig:
-                      out_lines.append("%s=%s" % (k, new_sig[k]))
                   else:
                       out_lines.append(ln)
               with open(mp, "w") as f:
@@ -632,7 +627,7 @@ jobs:
           # those rows rather than left to describe an older release.
           OODA_COMPILER="$HOME/.openooda/bin/ooda-compiler" OODA_RUNTIME_ROOT="$HOME/.openooda/bin" \
             OODA_STANDARD_ROOT="$HOME/.openooda/ooda-standard" \
-            OO_LIST_AMBIENT_QUOTA=8589934592 OODA_NO_JAIL=1 make sync
+            OO_LIST_AMBIENT_QUOTA=8589934592 make sync
           git add -A
           if git diff --cached --quiet; then echo "catalog unchanged"; else
             git commit -m "chore(catalog): sync-hub index, descriptors, ledger + sums [skip ci]"
