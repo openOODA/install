@@ -88,15 +88,19 @@ fn tr_refuse_flags() -> Int {
         "empty tar listing refused", p);
     p = tr_expect(!ins_minisign_verify_any(ins_minisign_pinned_keys(), "forged", "bad\n"),
         "forged minisign blob refused", p);
+    p = tr_expect(ins_verify_sums_blob("deadbeef  foo\n", "").is_err(),
+        "missing SHA256SUMS.minisig fails closed", p);
+    p = tr_expect(ins_verify_sums_blob("deadbeef  foo\n", "untrusted comment: forged\nRWbad\n").is_err(),
+        "invalid SHA256SUMS.minisig fails closed", p);
     return p;
 }
 
 pub fn main(_args: List[String]) -> Result[Int, String] {
     let p: Int = tr_refuse_paths() + tr_refuse_sha() + tr_refuse_flags();
-    if p == 26 {
-        println("PASS: ooda-install refusal suite (26/26 assertions)");
+    if p == 28 {
+        println("PASS: ooda-install refusal suite (28/28 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/26 assertions)");
+    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/28 assertions)");
     return Ok(2);
 }

@@ -92,6 +92,9 @@ fn tf_test_targets() -> Int {
         ins_asset_name_for("ooda-runtime", "windows") == "libooda-runtime-core-win64.a" &&
         ins_dest_name_for("ooda-runtime", "windows") == "libooda-runtime-core-win64.a";
     p = tf_expect(win_map, "windows asset and dest mapping", p);
+    p = tf_expect(ins_asset_name_for("ooda-screensaver", "windows") == "ooda-screensaver-windows-x86_64.scr" &&
+        ins_dest_name_for("ooda-screensaver", "windows") == "ooda-screensaver.scr",
+        "windows ooda-screensaver maps to .scr (Subsystem=2)", p);
     let lin_map: Bool = ins_asset_name_for("ooda", "linux") == "ooda-linux-x86_64" &&
         ins_dest_name_for("ooda", "linux") == "ooda" &&
         ins_asset_name_for("ooda", "openooda") == "ooda-openooda-x86_64";
@@ -140,10 +143,10 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     _args: List[String]) -> Result[Int, String] {
     let _ep: Result[String, String] = env_get(env, "PATH");
     let p: Int = tf_test_parsing() + tf_test_targets() + tf_test_card_cache(fs_r, fs_w, sys);
-    if p == 19 {
-        println("PASS: ooda-install functional suite (19/19 assertions)");
+    if p == 20 {
+        println("PASS: ooda-install functional suite (20/20 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install functional suite (" + p.to_string() + "/19 assertions)");
+    println("FAIL: ooda-install functional suite (" + p.to_string() + "/20 assertions)");
     return Ok(2);
 }

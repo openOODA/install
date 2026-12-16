@@ -63,7 +63,9 @@ fn t_publish(fs: &FsReadCap) -> Int {
         pub_is_canonical_asset("ooda-compiler-openooda-x86_64.sig") &&
         pub_is_canonical_asset("ooda-compiler-windows-x86_64.exe.sig") &&
         pub_is_canonical_asset("ooda-openooda-x86_64") &&
-        pub_is_canonical_asset("ooda-windows-x86_64.exe");
+        pub_is_canonical_asset("ooda-windows-x86_64.exe") &&
+        pub_target_asset("ooda-screensaver", "windows") == "ooda-screensaver-windows-x86_64.scr" &&
+        pub_is_target_asset("ooda-screensaver-windows-x86_64.scr");
     p = t_expect(tc_ok, "canonical target assets and signatures accepted", p);
     let tr: Result[List[String], String] = pub_targets_parse("openooda,linux,windows");
     p = t_expect(tr.is_ok() && list_len(tr.val) == 3, "three-target csv accepted", p);

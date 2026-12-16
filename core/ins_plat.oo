@@ -30,6 +30,7 @@ pub fn ins_detect_target(env: &EnvCap) -> String {
 pub fn ins_asset_name_for(pkg: String, tgt: String) -> String {
     if tgt == "windows" {
         if pkg == "ooda-runtime" { return "libooda-runtime-core-win64.a"; }
+        if pkg == "ooda-screensaver" { return "ooda-screensaver-windows-x86_64.scr"; }
         return pkg + "-windows-x86_64.exe";
     }
     if tgt == "openooda" {
@@ -43,6 +44,7 @@ pub fn ins_asset_name_for(pkg: String, tgt: String) -> String {
 pub fn ins_dest_name_for(pkg: String, tgt: String) -> String {
     if tgt == "windows" {
         if pkg == "ooda-runtime" { return "libooda-runtime-core-win64.a"; }
+        if pkg == "ooda-screensaver" { return "ooda-screensaver.scr"; }
         return pkg + ".exe";
     }
     if pkg == "ooda-runtime" { return "libooda-runtime.a"; }
