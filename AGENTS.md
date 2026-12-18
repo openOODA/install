@@ -1,6 +1,6 @@
 # install (openOODA) — Pure-.oo Bootstrap Installer & Release Hub Gate
 
-Version: `2.13.4` (SSOT: `VERSION` / `ooda.pkg`).
+Version: `2.13.5` (SSOT: `VERSION` / `ooda.pkg`).
 
 `@openOODA/install` is the single entry point for openOODA: the pure-`.oo`
 `ooda-install` binary (`cli/main.oo`, `core/ins_*.oo`, `core/sign/minisign.oo`),
@@ -16,7 +16,7 @@ the `publish-hub.sh` release publisher, the `pkg/` distro bridges (`apt/`,
    `--pkg <name>`, `--group <name>`, `--no-path`, `--require-minisig`,
    `--selftest-sha`, `--selftest-sig`.
 2. **Master SHA256SUMS + Minisign** — fetches `SHA256SUMS` and verifies
-   `SHA256SUMS.minisig`/`.sig` against pinned key `277FA16619093695`, verifies
+   `SHA256SUMS.minisig`/`.sig` against pinned keys `039CC46D8F643413` / `277FA16619093695`, verifies
    per-asset SHA-256 fail-closed, pre-flights `.tar.gz` entries against `..`
    and absolute paths, and wires `PATH` idempotently unless `--no-path`.
 3. **Build & Verify** — `make check build install-bin install-win64 test`.

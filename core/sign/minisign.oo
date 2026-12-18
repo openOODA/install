@@ -1,7 +1,7 @@
 // # Pure-OODA Minisign Verifier and Key Pinning
 //
 // Logline: Verify Minisign Ed and ED (BLAKE2b-512) signatures in-process using Ed25519 without external binaries.
-// Setup: Pure crypto verifier module; zero Fs/Process/Net caps; pins openOODA hub registry key 277FA16619093695.
+// Setup: Pure crypto verifier module; zero Fs/Process/Net caps; pins openOODA hub keys 039CC46D8F643413 / 277FA16619093695.
 // Beats:
 //   1. Decode Minisign .pub keys and 4-line .minisig blobs with strict byte lengths and key ID matching.
 //   2. Support both legacy Ed (raw message) and prehashed ED (BLAKE2b-512 digest) plus trusted comment signatures.
@@ -92,9 +92,12 @@ pub fn ins_minisign_verify(pub_text: String, msg: String, sig_text: String) -> B
 
 pub fn ins_minisign_pinned_keys() -> List[String] {
     let mut keys: List[String] = list_new();
-    let c: String = "untrusted comment: minisign public key 277FA16619093695\n";
-    let k: String = "RWSVNgkZZqF/J69AVhWiL6wkIrR/rGIMbfhG/x3uFVT0GJatxu0toyO+\n";
-    keys = list_push(keys, c + k);
+    let c0: String = "untrusted comment: minisign public key 039CC46D8F643413\n";
+    let k0: String = "RWQTNGSPbcScA6IEX1B/JAb9qX8Iq1vKAIYG+Js8bxqjFO+EtMmLWndI\n";
+    keys = list_push(keys, c0 + k0);
+    let c1: String = "untrusted comment: minisign public key 277FA16619093695\n";
+    let k1: String = "RWSVNgkZZqF/J69AVhWiL6wkIrR/rGIMbfhG/x3uFVT0GJatxu0toyO+\n";
+    keys = list_push(keys, c1 + k1);
     return keys;
 }
 

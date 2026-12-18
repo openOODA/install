@@ -24,7 +24,7 @@ ENV := OO_LIST_AMBIENT_QUOTA=$(OO_LIST_AMBIENT_QUOTA) OO_LINT_ROOTS=$(CURDIR) \
 	OODA_RUNTIME_ROOT=$(OODA_RUNTIME_ROOT) OODA_STANDARD_ROOT=$(OODA_STANDARD_ROOT)
 SRC := $(shell find . -name '*.oo' -not -path './.git/*' -not -path './.ooda-cache/*' -not -path './bin/*' -not -path './dist/*' | sort)
 
-.PHONY: all build build-openooda build-windows publish-bin install-bin install-win64 test check verify clean
+.PHONY: all build build-openooda build-windows publish-bin install-bin install-win64 test check verify det clean
 
 all: build test
 
@@ -90,6 +90,11 @@ test: build
 	@echo "ALL TESTS PASSED"
 
 verify: check test
+
+det: $(IB)
+	@$(ENV) $(RESOLVED_COMP) build cli/main.oo -o .ooda-cache/det_a > /dev/null
+	@$(ENV) $(RESOLVED_COMP) build cli/main.oo -o .ooda-cache/det_b > /dev/null
+	@cmp -s .ooda-cache/det_a .ooda-cache/det_b && sha256sum .ooda-cache/det_a && echo "PASS: deterministic build (byte-identical)" || (echo "FAIL: nondeterministic build"; exit 1)
 
 check:
 	@for f in $(SRC); do $(ENV) $(RESOLVED_COMP) check "$$f" > /dev/null || exit 1; done

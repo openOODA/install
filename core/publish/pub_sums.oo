@@ -26,6 +26,7 @@ pub fn pub_is_archived_asset(name: String) -> Bool {
 pub fn pub_is_canonical_asset(name: String) -> Bool {
     let mut base: String = name;
     if str_ends_with(base, ".sig") { base = str_slice(base, 0, chars_len(base) - 4); }
+    else if str_ends_with(base, ".minisig") { base = str_slice(base, 0, chars_len(base) - 8); }
     if pub_is_archived_asset(str_slice(base, 0, chars_len(base))) { return false; }
     if str_starts_with(base, "ooda-lsp-") || str_starts_with(base, "ooda-mcp-") ||
         str_starts_with(base, "ooda-edit-") || str_starts_with(base, "ooda-canvas-") ||
@@ -158,7 +159,7 @@ pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: 
         let nm: String = list_get(raw_files, i);
         if nm != "." && nm != "" && !str_starts_with(nm, "SHA256SUMS") &&
             !str_starts_with(nm, ".") && !str_ends_with(nm, ".sig") &&
-            !ooda_fs_is_dir(fs_r, stage + "/" + nm) {
+            !str_ends_with(nm, ".minisig") && !ooda_fs_is_dir(fs_r, stage + "/" + nm) {
             names = list_push(names, nm);
         }
         i = i + 1;
@@ -201,6 +202,11 @@ pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: 
     if write_file(fs_w, stage + "/SHA256SUMS", merged).is_err() { return Err("failed writing SHA256SUMS"); }
     let ss: Result[Void, String] = ps_sign_asset(fs_r, fs_w, sys, env, stage, "SHA256SUMS", merged);
     if ss.is_err() { return Err(match ss { Ok(_) => "", Err(e) => e }); }
+    let ssig: Result[String, String] = read_file(fs_r, stage + "/SHA256SUMS.sig");
+    if ssig.is_err() { return Err("missing SHA256SUMS.sig after signing"); }
+    if write_file(fs_w, stage + "/SHA256SUMS.minisig", ssig.val).is_err() {
+        return Err("failed writing SHA256SUMS.minisig");
+    }
     if !dry_run {
         let _cp: Result[Void, String] = write_file(fs_w, catalog + "/SHA256SUMS", merged);
     }

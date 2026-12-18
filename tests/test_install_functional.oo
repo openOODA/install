@@ -108,6 +108,11 @@ fn tf_test_card_cache(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap) -> 
     p = tf_expect(st.is_ok(), "ins_selftest_sha passes", p);
     let sg: Result[String, String] = ins_selftest_sig();
     p = tf_expect(sg.is_ok(), "ins_selftest_sig passes", p);
+    let pkeys: List[String] = ins_minisign_pinned_keys();
+    let pkeys_ok: Bool = list_len(&pkeys) == 2 &&
+        str_contains(list_get(&pkeys, 0), "039CC46D8F643413") &&
+        str_contains(list_get(&pkeys, 1), "277FA16619093695");
+    p = tf_expect(pkeys_ok, "ins_minisign_pinned_keys includes 039CC46D8F643413 and 277FA16619093695", p);
     let tb: Result[Void, String] = ib_check_tar_list("AGENTS.md\ncards/ooda.md\ncore/anchor.oo\n");
     p = tf_expect(tb.is_ok(), "ib_check_tar_list accepts safe tar entries", p);
     let td: String = ".ooda-cache/oo-ins-fn-test";
@@ -143,10 +148,10 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     _args: List[String]) -> Result[Int, String] {
     let _ep: Result[String, String] = env_get(env, "PATH");
     let p: Int = tf_test_parsing() + tf_test_targets() + tf_test_card_cache(fs_r, fs_w, sys);
-    if p == 20 {
-        println("PASS: ooda-install functional suite (20/20 assertions)");
+    if p == 21 {
+        println("PASS: ooda-install functional suite (21/21 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install functional suite (" + p.to_string() + "/20 assertions)");
+    println("FAIL: ooda-install functional suite (" + p.to_string() + "/21 assertions)");
     return Ok(2);
 }

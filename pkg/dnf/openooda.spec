@@ -1,5 +1,5 @@
 Name:           openooda
-Version:        2.13.4
+Version:        2.13.5
 Release:        1%{?dist}
 Summary:        openOODA — Primary Systems Language for the AI Era
 URL:            https://openooda.org

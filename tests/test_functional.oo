@@ -43,7 +43,8 @@ fn t_publish(fs: &FsReadCap) -> Int {
     p = t_expect(exp_ok, "pub_groups_expand transitive + dedup", p);
     let can_ok: Bool = pub_is_canonical_asset("libooda-runtime-wasm32.a") &&
         pub_is_canonical_asset("ooda-compiler-linux-x86_64") &&
-        pub_is_canonical_asset("SHA256SUMS") && pub_is_canonical_asset("cap_table.oot");
+        pub_is_canonical_asset("SHA256SUMS") && pub_is_canonical_asset("SHA256SUMS.sig") &&
+        pub_is_canonical_asset("SHA256SUMS.minisig") && pub_is_canonical_asset("cap_table.oot");
     p = t_expect(can_ok, "pub_is_canonical_asset accepts wasm32/compiler/sums/cap", p);
     let ret_ok: Bool = pub_is_retired_asset("oodac-linux-x86_64") &&
         pub_is_retired_asset("ooda-lsp-linux-x86_64") &&
