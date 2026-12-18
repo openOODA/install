@@ -12,6 +12,7 @@ import "core/ins_sha.oo";
 import "core/ins_plat.oo";
 import "core/ins_bundle.oo";
 import "core/ins_path.oo";
+import "core/ins_fs.oo";
 import "core/sign/minisign.oo";
 
 pub fn ins_asset_name(pkg: String) -> String {
@@ -56,14 +57,12 @@ fn ie_verify_sums_sig(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp
     let r1: Result[Int, String] = sys_exec_wait(sys, curl_bin,
         ["-fsSL", "--max-time", "20", "-o", sig_dst, url_ms]);
     if r1.is_ok() && r1.val == 0 {
-        let rd1: Result[String, String] = read_file(fs_r, sig_dst);
-        if rd1.is_ok() { sig_txt = rd1.val; }
+        sig_txt = ifs_read_opt(fs_r, sig_dst);
     } else {
         let r2: Result[Int, String] = sys_exec_wait(sys, curl_bin,
             ["-fsSL", "--max-time", "20", "-o", sig_dst, url_sg]);
         if r2.is_ok() && r2.val == 0 {
-            let rd2: Result[String, String] = read_file(fs_r, sig_dst);
-            if rd2.is_ok() { sig_txt = rd2.val; }
+            sig_txt = ifs_read_opt(fs_r, sig_dst);
         }
     }
     let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, sig_dst);
@@ -85,7 +84,7 @@ fn ie_fetch_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir:
         let _rm0: Result[Void, String] = ooda_fs_remove_file(fs_w, dst);
         return Err("failed to fetch master SHA256SUMS");
     }
-    let rd: Result[String, String] = read_file(fs_r, dst);
+    let rd: Result[String, String] = ifs_read_text(fs_r, dst);
     let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, dst);
     if rd.is_err() || rd.val == "" { return Err("empty master SHA256SUMS"); }
     let vr: Result[Void, String] = ie_verify_sums_sig(fs_r, fs_w, sys, tmp_dir,
@@ -96,7 +95,7 @@ fn ie_fetch_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir:
 
 fn ie_install_write(fs_r: &FsReadCap, fs_w: &FsWriteCap, tmp: String,
     dest: String, dest_nm: String, exp: String, is_win: Bool) -> Result[String, String] {
-    let rd: Result[String, String] = read_file(fs_r, tmp);
+    let rd: Result[String, String] = ifs_read_text(fs_r, tmp);
     if rd.is_err() {
         let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err("cannot read downloaded asset: " + dest_nm);

@@ -1,0 +1,17 @@
+// # Installer Pure FsReadCap Read Helpers
+//
+// Logline: Isolates FsReadCap file reads from ProcessCap execution in installer modules.
+// Setup: Pure FsReadCap-only helper module; zero ProcessCap, zero FsWriteCap, zero sys_exec.
+// Beats:
+//   1. ifs_read_text reads a file under explicit FsReadCap without process side effects.
+//   2. ifs_read_opt returns file contents or empty string when an optional sidecar is absent.
+
+pub fn ifs_read_text(fs_r: &FsReadCap, path: String) -> Result[String, String] {
+    return read_file(fs_r, path);
+}
+
+pub fn ifs_read_opt(fs_r: &FsReadCap, path: String) -> String {
+    let rd: Result[String, String] = read_file(fs_r, path);
+    if rd.is_ok() { return rd.val; }
+    return "";
+}

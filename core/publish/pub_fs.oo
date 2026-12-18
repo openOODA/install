@@ -1,0 +1,20 @@
+// # Publish Pure FsReadCap Read Helpers
+//
+// Logline: Isolates FsReadCap file reads and existence probes from ProcessCap execution in publish modules.
+// Setup: Pure FsReadCap-only helper module; zero ProcessCap, zero FsWriteCap, zero sys_exec.
+// Beats:
+//   1. pfs_read_text reads a file under explicit FsReadCap without process side effects.
+//   2. pfs_exists and pfs_read_opt check existence and read optional files cleanly.
+
+pub fn pfs_read_text(fs_r: &FsReadCap, path: String) -> Result[String, String] {
+    return read_file(fs_r, path);
+}
+
+pub fn pfs_exists(fs_r: &FsReadCap, path: String) -> Bool {
+    return path_exists(fs_r, path);
+}
+
+pub fn pfs_read_opt(fs_r: &FsReadCap, path: String) -> Result[String, String] {
+    if !path_exists(fs_r, path) { return Err("missing"); }
+    return read_file(fs_r, path);
+}

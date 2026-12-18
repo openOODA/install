@@ -8,6 +8,7 @@
 
 import "core/ins_sha.oo";
 import "core/ins_plat.oo";
+import "core/ins_fs.oo";
 
 pub fn ib_member_bad(m: String) -> Bool {
     if m == "" { return false; }
@@ -58,7 +59,7 @@ pub fn ins_install_bundle(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap,
         let _rm0: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err("bundle download failed: " + spec.asset);
     }
-    let rd: Result[String, String] = read_file(fs_r, tmp);
+    let rd: Result[String, String] = ifs_read_text(fs_r, tmp);
     if rd.is_err() {
         let _rm1: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err("cannot read bundle: " + spec.asset);

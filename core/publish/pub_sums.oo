@@ -9,6 +9,7 @@
 
 import "ooda-standard/sec/hash/sha256.oo";
 import "core/publish/pub_targets.oo";
+import "core/publish/pub_fs.oo";
 
 pub fn pub_is_archived_asset(name: String) -> Bool {
     let pfxs: List[String] = ["ooda-binary-", "ooda-build-", "ooda-format-",
@@ -136,11 +137,11 @@ fn ps_sign_asset(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &En
     stage: String, nm: String, body: String) -> Result[Void, String] {
     let mkey: String = match env_get(env, "OO_MINISIGN_KEY") { Ok(s) => s, Err(_) => "" };
     if mkey != "" {
-        if !path_exists(fs_r, mkey) { return Err("missing OO_MINISIGN_KEY"); }
+        if !pfs_exists(fs_r, mkey) { return Err("missing OO_MINISIGN_KEY"); }
         let mav: List[String] = ["-C", stage, "minisign", "-S", "-s", mkey, "-m", nm,
             "-x", nm + ".sig"];
         let ms: Result[Int, String] = sys_exec_wait(sys, "env", mav);
-        if ms.is_err() || ms.val != 0 || !path_exists(fs_r, stage + "/" + nm + ".sig") {
+        if ms.is_err() || ms.val != 0 || !pfs_exists(fs_r, stage + "/" + nm + ".sig") {
             return Err("failed signing " + nm);
         }
         return Ok(());
@@ -170,7 +171,7 @@ pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: 
     i = 0;
     while i < list_len(names) {
         let nm: String = list_get(names, i);
-        let rd: Result[String, String] = read_file(fs_r, stage + "/" + nm);
+        let rd: Result[String, String] = pfs_read_text(fs_r, stage + "/" + nm);
         if rd.is_err() || bytes_len(rd.val) == 0 { return Err("cannot hash " + nm); }
         let sha: String = sha256_hex(rd.val);
         fresh = list_push(fresh, sha + "  " + nm);
@@ -186,8 +187,8 @@ pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: 
         let dr: Result[Int, String] = sys_exec_wait(sys, "gh", d_av);
         let vr: Result[String, String] = sys_exec(sys, "gh", "release", "view", tag, "-R", repo,
             "--json", "assets", "-q", ".assets[].name");
-        if dr.is_ok() && dr.val == 0 && vr.is_ok() && path_exists(fs_r, prev_p) {
-            let pr: Result[String, String] = read_file(fs_r, prev_p);
+        if dr.is_ok() && dr.val == 0 && vr.is_ok() {
+            let pr: Result[String, String] = pfs_read_opt(fs_r, prev_p);
             if pr.is_ok() { merged = ps_merge_lines(fresh, pr.val, vr.val); }
         }
         let _: Result[String, String] = sys_exec(sys, "rm", "-f", prev_p);
@@ -202,7 +203,7 @@ pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: 
     if write_file(fs_w, stage + "/SHA256SUMS", merged).is_err() { return Err("failed writing SHA256SUMS"); }
     let ss: Result[Void, String] = ps_sign_asset(fs_r, fs_w, sys, env, stage, "SHA256SUMS", merged);
     if ss.is_err() { return Err(match ss { Ok(_) => "", Err(e) => e }); }
-    let ssig: Result[String, String] = read_file(fs_r, stage + "/SHA256SUMS.sig");
+    let ssig: Result[String, String] = pfs_read_text(fs_r, stage + "/SHA256SUMS.sig");
     if ssig.is_err() { return Err("missing SHA256SUMS.sig after signing"); }
     if write_file(fs_w, stage + "/SHA256SUMS.minisig", ssig.val).is_err() {
         return Err("failed writing SHA256SUMS.minisig");
