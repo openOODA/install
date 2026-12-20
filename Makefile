@@ -44,7 +44,7 @@ install-win64: $(IW)
 
 $(IB): $(SRC)
 	@mkdir -p dist
-	$(ENV) $(RESOLVED_COMP) build cli/main.oo -o $(IB)
+	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux cli/main.oo -o $(IB)
 
 $(IO): $(SRC)
 	@mkdir -p dist
@@ -56,23 +56,23 @@ $(IW): $(SRC)
 
 $(TIF): $(SRC)
 	@mkdir -p .ooda-cache
-	$(ENV) $(RESOLVED_COMP) build tests/test_install_functional.oo -o $(TIF)
+	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux tests/test_install_functional.oo -o $(TIF)
 
 $(TIR): $(SRC)
 	@mkdir -p .ooda-cache
-	$(ENV) $(RESOLVED_COMP) build tests/test_install_refusal.oo -o $(TIR)
+	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux tests/test_install_refusal.oo -o $(TIR)
 
 $(PB): $(SRC)
 	@mkdir -p .ooda-cache
-	$(ENV) $(RESOLVED_COMP) build core/publish/publish_hub.oo -o $(PB)
+	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux core/publish/publish_hub.oo -o $(PB)
 
 $(TF): $(SRC)
 	@mkdir -p .ooda-cache
-	$(ENV) $(RESOLVED_COMP) build tests/test_functional.oo -o $(TF)
+	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux tests/test_functional.oo -o $(TF)
 
 $(TR): $(SRC)
 	@mkdir -p .ooda-cache
-	$(ENV) $(RESOLVED_COMP) build tests/test_refusal.oo -o $(TR)
+	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux tests/test_refusal.oo -o $(TR)
 
 test: build
 	@OODA_LEAK_CHECK=1 PATH=/nonexistent $(ENV) ./$(TF) | grep -q "PASS: functional" && echo "PASS: functional suite (PATH=/nonexistent + OODA_LEAK_CHECK=1)"
@@ -92,8 +92,8 @@ test: build
 verify: check test
 
 det: $(IB)
-	@$(ENV) $(RESOLVED_COMP) build cli/main.oo -o .ooda-cache/det_a > /dev/null
-	@$(ENV) $(RESOLVED_COMP) build cli/main.oo -o .ooda-cache/det_b > /dev/null
+	@$(ENV) $(RESOLVED_COMP) build --target x86_64-linux cli/main.oo -o .ooda-cache/det_a > /dev/null
+	@$(ENV) $(RESOLVED_COMP) build --target x86_64-linux cli/main.oo -o .ooda-cache/det_b > /dev/null
 	@cmp -s .ooda-cache/det_a .ooda-cache/det_b && sha256sum .ooda-cache/det_a && echo "PASS: deterministic build (byte-identical)" || (echo "FAIL: nondeterministic build"; exit 1)
 
 check:
