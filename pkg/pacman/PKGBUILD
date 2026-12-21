@@ -4,6 +4,7 @@ pkgrel=1
 pkgdesc="openOODA — Primary Systems Language for the AI Era"
 arch=('x86_64' 'aarch64')
 url="https://openooda.org"
+license=('Apache-2.0')
 depends=()
 makedepends=()
 source=('profile.d.sh')
