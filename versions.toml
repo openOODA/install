@@ -26,7 +26,7 @@ ooda-version = "v0.3.4"
 
 # @system — openOODA-system (29)
 ooda-2d = "v0.3.0"
-ooda-3d = "v0.4.0"
+ooda-3d = "v0.4.1"
 ooda-4d = "v0.1.1"
 ooda-agent = "v0.2.0"
 ooda-archive = "v0.3.10"
