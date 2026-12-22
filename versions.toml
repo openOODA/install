@@ -79,8 +79,9 @@ ooda-software = "v0.17.1"
 ooda-studio = "v0.5.5"
 ooda-terminal = "v2.4.1"
 
-# @games — openOODA-games (6)
+# @games — openOODA-games (7)
 ooda-capella = "v0.1.5"
+ooda-corsair = "v0.1.0"
 ooda-engine = "v0.3.8"
 ooda-island = "v0.2.6"
 ooda-parcel = "v0.1.2"
