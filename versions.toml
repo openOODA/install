@@ -21,7 +21,7 @@ ooda-package = "v2.36.2"
 ooda-runtime = "v6.11.1"
 ooda-sign = "v0.8.1"
 ooda-standard = "v2.48.0"
-ooda-verify = "1.9.2"
+ooda-verify = "1.10.0"
 ooda-version = "v0.3.4"
 
 # @system — openOODA-system (29)
