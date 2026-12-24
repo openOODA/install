@@ -10,6 +10,7 @@
 
 import "core/ins_args.oo";
 import "core/ins_sha.oo";
+import "core/ins_plat.oo";
 import "core/ins_bundle.oo";
 import "core/sign/minisign.oo";
 
@@ -95,12 +96,25 @@ fn tr_refuse_flags() -> Int {
     return p;
 }
 
+fn tr_refuse_os_probe() -> Int {
+    let mut p: Int = 0;
+    p = tr_expect(ins_parse_os_probe("darwin").is_err(),
+        "OODA_OS=darwin refused", p);
+    p = tr_expect(ins_parse_os_probe("../openooda").is_err(),
+        "OODA_OS traversal refused", p);
+    p = tr_expect(ins_parse_os_probe("Windows_NT").is_err(),
+        "OODA_OS non-canonical casing refused", p);
+    p = tr_expect(ins_detect_target_from(false, false, "bogus", "", "").is_err(),
+        "ins_detect_target_from invalid OODA_OS fails closed", p);
+    return p;
+}
+
 pub fn main(_args: List[String]) -> Result[Int, String] {
-    let p: Int = tr_refuse_paths() + tr_refuse_sha() + tr_refuse_flags();
-    if p == 28 {
-        println("PASS: ooda-install refusal suite (28/28 assertions)");
+    let p: Int = tr_refuse_paths() + tr_refuse_sha() + tr_refuse_flags() + tr_refuse_os_probe();
+    if p == 32 {
+        println("PASS: ooda-install refusal suite (32/32 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/28 assertions)");
+    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/32 assertions)");
     return Ok(2);
 }

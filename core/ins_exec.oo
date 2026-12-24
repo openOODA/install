@@ -151,7 +151,12 @@ pub fn ins_install_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, pr
 
 pub fn ins_run(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     opts: InsOpts) -> Result[Int, String] {
-    let tgt: String = if opts.target != "" { opts.target } else { ins_detect_target(env) };
+    let mut tgt: String = opts.target;
+    if tgt == "" {
+        let dr: Result[String, String] = ins_detect_target_checked(env);
+        if dr.is_err() { return Err(dr.err); }
+        tgt = dr.val;
+    }
     let is_win: Bool = tgt == "windows";
     let pr: Result[String, String] = ins_resolve_prefix_for(env, opts.prefix, tgt);
     if pr.is_err() { return Err(pr.err); }

@@ -7,6 +7,7 @@
 //   2. Prune retired pre-rename and non-canonical assets from the live release pool.
 //   3. Upload all staged release files deterministically and report live asset count.
 
+import "core/publish/pub_groups.oo";
 import "core/publish/pub_sums.oo";
 
 pub fn pub_is_retired_asset(name: String) -> Bool {
@@ -15,7 +16,8 @@ pub fn pub_is_retired_asset(name: String) -> Bool {
         "oodar-", "oopm-", "oolsp-", "oomcp-", "oohat-", "oostd-", "oofs-", "oohw-", "ooperm-",
         "ooboot-", "ookernel-", "ooinit-", "oosh-", "oocontainer-", "ooflash-", "opm-",
         "ooda-lsp-", "ooda-mcp-", "ooda-edit-", "ooda-canvas-",
-        "ooda-store-", "ooda-audio-", "ooda-player-"];
+        "ooda-store-", "ooda-audio-", "ooda-player-",
+        "ooda-container-", "ooda-realm-"];
     let mut i: Int = 0;
     while i < list_len(pfxs) {
         if str_starts_with(name, list_get(pfxs, i)) { return true; }
@@ -104,4 +106,41 @@ pub fn pub_upload_all(fs_r: &FsReadCap, sys: &ProcessCap, stage: String, repo: S
         "--json", "assets", "-q", ".assets | length");
     if cr.is_ok() { println("  release now carries " + str_trim(cr.val) + " assets"); }
     return Ok(list_len(files));
+}
+
+pub fn pub_cbom_keys_ok(sk: String, sk2: String, pk: String, pk2: String) -> Bool {
+    return pub_clean_path(sk) && pub_clean_path(sk2) &&
+        pub_clean_path(pk) && pub_clean_path(pk2);
+}
+
+pub fn pub_stage_cbom(fs_r: &FsReadCap, sys: &ProcessCap, env: &EnvCap, home: String,
+    stage: String, catalog: String) -> Result[String, String] {
+    let sign_bin: String = home + "/bin/ooda-sign";
+    if !pfs_exists(fs_r, sign_bin) { return Err("missing " + sign_bin); }
+    let sk: String = match env_get(env, "OO_CBOM_SK") { Ok(s) => s, Err(_) => "" };
+    let sk2: String = match env_get(env, "OO_CBOM_SK2") { Ok(s) => s, Err(_) => "" };
+    let pk: String = match env_get(env, "OO_CBOM_PK") { Ok(s) => s, Err(_) => "" };
+    let pk2: String = match env_get(env, "OO_CBOM_PK2") { Ok(s) => s, Err(_) => "" };
+    if !pub_cbom_keys_ok(sk, sk2, pk, pk2) {
+        return Err("missing/invalid OO_CBOM_{SK,SK2,PK,PK2} (refuse unsigned SPDX+CBOM)");
+    }
+    if !pfs_exists(fs_r, sk) || !pfs_exists(fs_r, sk2) ||
+        !pfs_exists(fs_r, pk) || !pfs_exists(fs_r, pk2) {
+        return Err("unreadable Cat-5 CBOM signing/verifying key file");
+    }
+    let out_p: String = stage + "/release-cbom.oot";
+    let sig_p: String = out_p + ".cosig";
+    let gav: List[String] = ["cbom", "generate", catalog, "--sums", stage + "/SHA256SUMS",
+        "-o", out_p, "--sk", sk, "--sk2", sk2];
+    let gr: Result[Int, String] = sys_exec_wait(sys, sign_bin, gav);
+    if gr.is_err() || gr.val != 0 || !pfs_exists(fs_r, out_p) || !pfs_exists(fs_r, sig_p) {
+        return Err("ooda-sign cbom generate failed");
+    }
+    let vav: List[String] = ["cbom", "verify", out_p, "--pk", pk, "--pk2", pk2, "--sig-file", sig_p];
+    let vr: Result[Int, String] = sys_exec_wait(sys, sign_bin, vav);
+    if vr.is_err() || vr.val != 0 {
+        return Err("ooda-sign cbom verify failed (refuse unverified SPDX+CBOM)");
+    }
+    println("  staged + verified release-cbom.oot + .cosig (SPDX-2.3 + Cat-5 CBOM)");
+    return Ok("release-cbom.oot");
 }

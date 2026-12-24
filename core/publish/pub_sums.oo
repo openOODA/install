@@ -28,12 +28,15 @@ pub fn pub_is_canonical_asset(name: String) -> Bool {
     let mut base: String = name;
     if str_ends_with(base, ".sig") { base = str_slice(base, 0, chars_len(base) - 4); }
     else if str_ends_with(base, ".minisig") { base = str_slice(base, 0, chars_len(base) - 8); }
+    else if str_ends_with(base, ".cosig") { base = str_slice(base, 0, chars_len(base) - 6); }
     if pub_is_archived_asset(str_slice(base, 0, chars_len(base))) { return false; }
     if str_starts_with(base, "ooda-lsp-") || str_starts_with(base, "ooda-mcp-") ||
         str_starts_with(base, "ooda-edit-") || str_starts_with(base, "ooda-canvas-") ||
         str_starts_with(base, "ooda-store-") || str_starts_with(base, "ooda-audio-") ||
-        str_starts_with(base, "ooda-player-") { return false; }
+        str_starts_with(base, "ooda-player-") || str_starts_with(base, "ooda-container-") ||
+        str_starts_with(base, "ooda-realm-") { return false; }
     if base == "SHA256SUMS" || base == "cap_table.oot" || base == "libooda-runtime.a" ||
+        base == "release-cbom.oot" || base == "ooda-install-openooda-x86_64" ||
         base == "ooda-standard-linux-x86_64.tar.gz" || base == "openooda-codex-linux-x86_64.tar.gz" ||
         base == "ooda-os-x86_64.iso" || base == "ooda-buildbox-x86_64.tar.gz" ||
         base == "openooda-linux-x86_64" { return true; }
@@ -159,8 +162,9 @@ pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: 
     while i < list_len(raw_files) {
         let nm: String = list_get(raw_files, i);
         if nm != "." && nm != "" && !str_starts_with(nm, "SHA256SUMS") &&
-            !str_starts_with(nm, ".") && !str_ends_with(nm, ".sig") &&
-            !str_ends_with(nm, ".minisig") && !ooda_fs_is_dir(fs_r, stage + "/" + nm) {
+            nm != "release-cbom.oot" && !str_starts_with(nm, ".") &&
+            !str_ends_with(nm, ".sig") && !str_ends_with(nm, ".minisig") &&
+            !str_ends_with(nm, ".cosig") && !ooda_fs_is_dir(fs_r, stage + "/" + nm) {
             names = list_push(names, nm);
         }
         i = i + 1;

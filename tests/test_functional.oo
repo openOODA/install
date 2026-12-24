@@ -75,15 +75,23 @@ fn t_publish(fs: &FsReadCap) -> Int {
     p = t_expect(phr.is_ok() && str_contains(psh, "publish-bin") &&
         str_contains(psh, ".ooda-cache/publish-hub"),
         "publish-hub.sh delegates to pure-.oo publish-bin", p);
+    let cb_ok: Bool = pub_is_canonical_asset("release-cbom.oot") &&
+        pub_is_canonical_asset("release-cbom.oot.cosig") &&
+        pub_is_canonical_asset("ooda-install-openooda-x86_64") &&
+        pub_is_retired_asset("ooda-container-linux-x86_64") &&
+        pub_is_retired_asset("ooda-realm-linux-x86_64");
+    p = t_expect(cb_ok, "CBOM .oot/.cosig and openooda installer canonical; container/realm retired", p);
+    p = t_expect(pub_cbom_keys_ok("k.mldsa87.sk", "k.slh256f.sk", "k.mldsa87.pk", "k.slh256f.pk"),
+        "pub_cbom_keys_ok accepts clean Cat-5 key paths", p);
     return p;
 }
 
 pub fn main(fs: &FsReadCap, _args: List[String]) -> Result[Int, String] {
     let p: Int = t_install(fs) + t_publish(fs);
-    if p == 12 {
-        println("PASS: functional suite (12/12 assertions)");
+    if p == 14 {
+        println("PASS: functional suite (14/14 assertions)");
         return Ok(0);
     }
-    println("FAIL: functional suite (" + p.to_string() + "/12 assertions)");
+    println("FAIL: functional suite (" + p.to_string() + "/14 assertions)");
     return Ok(2);
 }

@@ -84,6 +84,8 @@ test: build
 	@$(ENV) ./$(IB) --selftest-sha | grep -q "selftest-sha" && echo "PASS: --selftest-sha"
 	@$(ENV) ./$(IB) --selftest-sig | grep -q "selftest-sig" && echo "PASS: --selftest-sig"
 	@$(ENV) ./$(IB) --dry-run --yes --profile desktop --no-path | grep -q "dry-run" && echo "PASS: --dry-run --profile desktop"
+	@OODA_OS=openooda $(ENV) ./$(IB) --dry-run --yes --no-path | grep -q "target=openooda" && echo "PASS: OODA_OS=openooda auto-detects target=openooda"
+	@rc=0; out=$$(OODA_OS=darwin $(ENV) ./$(IB) --dry-run --yes --no-path 2>/dev/null) || rc=$$?; [ "$$rc" = "2" ] && [ -z "$$out" ] && echo "PASS: invalid OODA_OS=darwin refused (exit 2, stdout 0B)"
 	@rc=0; out=$$($(ENV) ./$(IB) --bogus-flag-zzz 2>/dev/null) || rc=$$?; [ "$$rc" = "2" ] && [ -z "$$out" ] && echo "PASS: unknown flag refused (exit 2, stdout 0B)"
 	@rc=0; out=$$($(ENV) ./$(IB) --pkg 2>/dev/null) || rc=$$?; [ "$$rc" = "2" ] && [ -z "$$out" ] && echo "PASS: --pkg missing arg refused (exit 2, stdout 0B)"
 	@rc=0; out=$$($(ENV) ./$(IB) --pkg --group 2>/dev/null) || rc=$$?; [ "$$rc" = "2" ] && [ -z "$$out" ] && echo "PASS: --pkg swallowed flag refused (exit 2, stdout 0B)"
@@ -92,8 +94,8 @@ test: build
 verify: check test
 
 det: $(IB)
-	@$(ENV) $(RESOLVED_COMP) build --target x86_64-linux cli/main.oo -o .ooda-cache/det_a > /dev/null
-	@$(ENV) $(RESOLVED_COMP) build --target x86_64-linux cli/main.oo -o .ooda-cache/det_b > /dev/null
+	@$(ENV) $(RESOLVED_COMP) build --deterministic --target x86_64-linux cli/main.oo -o .ooda-cache/det_a > /dev/null
+	@$(ENV) $(RESOLVED_COMP) build --deterministic --target x86_64-linux cli/main.oo -o .ooda-cache/det_b > /dev/null
 	@cmp -s .ooda-cache/det_a .ooda-cache/det_b && sha256sum .ooda-cache/det_a && echo "PASS: deterministic build (byte-identical)" || (echo "FAIL: nondeterministic build"; exit 1)
 
 check:

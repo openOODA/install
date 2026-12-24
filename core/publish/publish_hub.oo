@@ -74,6 +74,29 @@ fn ph_meta(fr: &FsReadCap, env: &EnvCap, args: List[String]) -> Int {
     return -1;
 }
 
+fn ph_finish_release(fs_r: &FsReadCap, sys: &ProcessCap, stage: String, repo: String,
+    tag: String, dry: Bool) -> Int {
+    if dry {
+        println("  [dry-run] would ensure single release, prune legacy assets, and upload signed payloads");
+        ph_cleanup(sys, stage);
+        return 0;
+    }
+    let er: Result[Int, String] = pub_ensure_single_release(sys, repo, tag);
+    if er.is_err() {
+        ph_cleanup(sys, stage);
+        return 1;
+    }
+    let _prn: Result[Int, String] = pub_prune_assets(sys, repo, tag);
+    let ur: Result[Int, String] = pub_upload_all(fs_r, sys, stage, repo, tag);
+    ph_cleanup(sys, stage);
+    if ur.is_err() {
+        println("  ✗ " + (match ur { Ok(_) => "", Err(e) => e }));
+        return 1;
+    }
+    println("  ✓ hub publish complete");
+    return 0;
+}
+
 pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     args: List[String]) -> Result[Int, String] {
     let meta: Int = ph_meta(fs_r, env, args);
@@ -88,8 +111,7 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     let root: String = ph_env_or(env, "OO_PROJECTS_ROOT", poly);
     let home: String = ph_env_or(env, "OPENOODA_HOME", hm + "/.openooda");
     let tag: String = ph_env_or(env, "OO_HUB_RELEASE", "hub");
-    let dry_v: String = ph_env_or(env, "OO_DRY_RUN", "0");
-    let dry: Bool = dry_v == "1";
+    let dry: Bool = ph_env_or(env, "OO_DRY_RUN", "0") == "1";
     let repo: String = "openOODA/install";
     let catalog: String = root + "/openOODA/catalog";
     println("  openOODA hub publish -> " + repo + "@" + tag);
@@ -116,24 +138,12 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
         ph_cleanup(sys, stage);
         return Ok(1);
     }
+    let cb_r: Result[String, String] = pub_stage_cbom(fs_r, sys, env, home, stage, catalog);
+    if cb_r.is_err() {
+        println("  ✗ " + (match cb_r { Ok(_) => "", Err(e) => e }));
+        ph_cleanup(sys, stage);
+        return Ok(1);
+    }
     println("  ✓ staged " + stg_r.val.to_string() + " package(s), sums entries=" + sm_r.val.to_string());
-    if dry {
-        println("  [dry-run] would ensure single release, prune legacy assets, and upload signed payloads");
-        ph_cleanup(sys, stage);
-        return Ok(0);
-    }
-    let er: Result[Int, String] = pub_ensure_single_release(sys, repo, tag);
-    if er.is_err() {
-        ph_cleanup(sys, stage);
-        return Ok(1);
-    }
-    let _prn: Result[Int, String] = pub_prune_assets(sys, repo, tag);
-    let ur: Result[Int, String] = pub_upload_all(fs_r, sys, stage, repo, tag);
-    ph_cleanup(sys, stage);
-    if ur.is_err() {
-        println("  ✗ " + (match ur { Ok(_) => "", Err(e) => e }));
-        return Ok(1);
-    }
-    println("  ✓ hub publish complete");
-    return Ok(0);
+    return Ok(ph_finish_release(fs_r, sys, stage, repo, tag, dry));
 }

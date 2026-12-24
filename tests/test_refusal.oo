@@ -57,15 +57,25 @@ fn t_refuse_pub() -> Int {
         !pub_is_canonical_asset("ooda-compiler-windows-x86_64.exe.sha256") &&
         !pub_is_canonical_asset("ooda-edit-windows-x86_64.exe.sig");
     p = tr_expect_ok(bad_tassets, "unauthorized target assets and sidecars refused", p);
+    let bad_ret: Bool = !pub_is_canonical_asset("ooda-container-linux-x86_64") &&
+        !pub_is_canonical_asset("ooda-container-linux-x86_64.sig") &&
+        !pub_is_canonical_asset("ooda-realm-linux-x86_64") &&
+        !pub_is_canonical_asset("evil-cbom.oot.cosig");
+    p = tr_expect_ok(bad_ret, "retired container/realm and bogus cosig refused", p);
+    let bad_keys: Bool = !pub_cbom_keys_ok("", "a", "b", "c") &&
+        !pub_cbom_keys_ok("a", "../sk2", "b", "c") &&
+        !pub_cbom_keys_ok("a", "b", "", "c") &&
+        !pub_cbom_keys_ok("a", "b", "c", "../pk2");
+    p = tr_expect_ok(bad_keys, "empty or traversal CBOM key paths refused", p);
     return p;
 }
 
 pub fn main(fs: &FsReadCap, _args: List[String]) -> Result[Int, String] {
     let p: Int = t_refuse(fs) + t_refuse_pub();
-    if p == 10 {
-        println("PASS: refusal suite (10/10 assertions)");
+    if p == 12 {
+        println("PASS: refusal suite (12/12 assertions)");
         return Ok(0);
     }
-    println("FAIL: refusal suite (" + p.to_string() + "/10 assertions)");
+    println("FAIL: refusal suite (" + p.to_string() + "/12 assertions)");
     return Ok(2);
 }

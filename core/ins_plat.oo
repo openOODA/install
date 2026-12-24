@@ -8,6 +8,7 @@
 //   3. ins_mkdir_p and ins_atomic_replace implement native pure-.oo filesystem mutations.
 
 import "core/ins_pool.oo";
+import "ooda-standard/fs/os/host_grp/host_target.oo";
 
 pub fn ins_curl_bin(is_win: Bool) -> String {
     if is_win { return str_slice("xcurl.exe", 1, 9); }
@@ -19,11 +20,37 @@ pub fn ins_tar_bin(is_win: Bool) -> String {
     return "tar";
 }
 
-pub fn ins_detect_target(env: &EnvCap) -> String {
+pub fn ins_parse_os_probe(raw: String) -> Result[String, String] {
+    if raw == "" { return Ok(""); }
+    if raw == "openooda" || raw == "linux" || raw == "windows" { return Ok(raw); }
+    return Err("invalid OODA_OS: " + raw);
+}
+
+pub fn ins_detect_target_from(is_oo: Bool, is_win: Bool, ooda_os: String,
+    os_v: String, windir: String) -> Result[String, String] {
+    if is_oo { return Ok("openooda"); }
+    let pr: Result[String, String] = ins_parse_os_probe(ooda_os);
+    if pr.is_err() { return Err(pr.err); }
+    if pr.val != "" { return Ok(pr.val); }
+    if is_win { return Ok("windows"); }
+    if os_v == "Windows_NT" || windir != "" { return Ok("windows"); }
+    return Ok("linux");
+}
+
+pub fn ins_detect_target_checked(env: &EnvCap) -> Result[String, String] {
+    let oo_v: Result[String, String] = env_get(env, "OODA_OS");
+    let oo_s: String = if oo_v.is_ok() { str_trim(oo_v.val) } else { "" };
     let os_v: Result[String, String] = env_get(env, "OS");
-    if os_v.is_ok() && os_v.val == "Windows_NT" { return "windows"; }
-    let wd: Result[String, String] = env_get(env, "WINDIR");
-    if wd.is_ok() && wd.val != "" { return "windows"; }
+    let os_s: String = if os_v.is_ok() { os_v.val } else { "" };
+    let wd_v: Result[String, String] = env_get(env, "WINDIR");
+    let wd_s: String = if wd_v.is_ok() { wd_v.val } else { "" };
+    return ins_detect_target_from(ooda_is_openooda(), ooda_is_windows(), oo_s, os_s, wd_s);
+}
+
+pub fn ins_detect_target(env: &EnvCap) -> String {
+    let r: Result[String, String] = ins_detect_target_checked(env);
+    if r.is_ok() { return r.val; }
+    if ooda_is_openooda() { return "openooda"; }
     return "linux";
 }
 

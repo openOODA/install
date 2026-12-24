@@ -99,6 +99,19 @@ fn tf_test_targets() -> Int {
         ins_dest_name_for("ooda", "linux") == "ooda" &&
         ins_asset_name_for("ooda", "openooda") == "ooda-openooda-x86_64";
     p = tf_expect(lin_map, "linux and openooda asset mapping", p);
+    let d_oo: Result[String, String] = ins_detect_target_from(true, false, "", "", "");
+    p = tf_expect(d_oo.is_ok() && d_oo.val == "openooda",
+        "compile-time ooda_is_openooda() detects openooda", p);
+    let d_env: Result[String, String] = ins_detect_target_from(false, false, "openooda", "", "");
+    p = tf_expect(d_env.is_ok() && d_env.val == "openooda",
+        "OODA_OS=openooda probe detects openooda", p);
+    let d_win: Result[String, String] = ins_detect_target_from(false, false, "", "Windows_NT", "");
+    let d_wd: Result[String, String] = ins_detect_target_from(false, false, "", "", "C:\\Windows");
+    p = tf_expect(d_win.is_ok() && d_win.val == "windows" && d_wd.is_ok() && d_wd.val == "windows",
+        "Windows_NT and WINDIR detect windows", p);
+    let d_lin: Result[String, String] = ins_detect_target_from(false, false, "", "", "");
+    p = tf_expect(d_lin.is_ok() && d_lin.val == "linux",
+        "default host probe falls back to linux", p);
     return p;
 }
 
@@ -147,11 +160,14 @@ fn tf_test_card_cache(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap) -> 
 pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     _args: List[String]) -> Result[Int, String] {
     let _ep: Result[String, String] = env_get(env, "PATH");
-    let p: Int = tf_test_parsing() + tf_test_targets() + tf_test_card_cache(fs_r, fs_w, sys);
-    if p == 21 {
-        println("PASS: ooda-install functional suite (21/21 assertions)");
+    let dt: Result[String, String] = ins_detect_target_checked(env);
+    let env_ok: Int = tf_expect(dt.is_ok() && ins_valid_target(dt.val),
+        "ins_detect_target_checked(env) resolves valid OS target", 0);
+    let p: Int = env_ok + tf_test_parsing() + tf_test_targets() + tf_test_card_cache(fs_r, fs_w, sys);
+    if p == 26 {
+        println("PASS: ooda-install functional suite (26/26 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install functional suite (" + p.to_string() + "/21 assertions)");
+    println("FAIL: ooda-install functional suite (" + p.to_string() + "/26 assertions)");
     return Ok(2);
 }
