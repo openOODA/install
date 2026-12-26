@@ -1,6 +1,6 @@
-# Canonical 64-package shipped version ledger for the openOODA ecosystem.
+# Canonical 72-package shipped version ledger for the openOODA ecosystem.
 #
-# All 64 canonical packages publish to the single release hub at
+# All 72 canonical packages publish to the single release hub at
 # https://github.com/openOODA/install (releases/latest and tag hub, verified
 # against the master SHA256SUMS manifest). Entries below record the shipped
 # release tag per package across @core (openOODA-core), @system (openOODA-system),
@@ -10,67 +10,68 @@
 # openOODA/install@hub into $OPENOODA_HOME/ooda-standard.
 
 [packages]
-# @core — openOODA-core (12)
+# @core — openOODA-core (14)
 ooda = "v2.22.13"
-ooda-bridge = "v0.9.2"
+ooda-bridge = "v0.9.3"
 ooda-compiler = "v0.49.0"
-ooda-interface = "v0.10.3"
+ooda-interface = "v0.11.2"
+ooda-knowledge = "v0.3.0"
 ooda-language = "v0.8.4"
 ooda-ore = "v1.2.0"
 ooda-package = "v2.37.0"
-ooda-runtime = "v6.11.2"
+ooda-runtime = "v6.12.3"
 ooda-sign = "v0.8.1"
 ooda-standard = "v2.48.0"
-ooda-torch = "v0.2.0"
+ooda-torch = "v0.4.1"
 ooda-verify = "1.10.2"
 ooda-version = "v0.3.4"
 
-# @system — openOODA-system (29)
+# @system — openOODA-system (34)
 ooda-2d = "v0.3.0"
 ooda-3d = "v0.4.1"
 ooda-4d = "v0.1.1"
-ooda-agent = "v0.4.1"
+ooda-agent = "v0.5.0"
 ooda-archive = "v0.3.10"
-ooda-authority = "v0.9.2"
-ooda-boot = "v0.18.3"
-ooda-bus = "v0.19.8"
-ooda-compositor = "v1.12.2"
-ooda-connect = "v0.12.0"
-ooda-realms = "v0.18.1"
-ooda-dashboard = "v1.2.1"
+ooda-authority = "v0.9.3"
+ooda-boot = "v0.18.4"
+ooda-bus = "v0.22.1"
+ooda-compositor = "v1.17.1"
+ooda-connect = "v0.15.1"
+ooda-realms = "v0.19.1"
+ooda-dashboard = "v1.2.2"
 ooda-tools = "v0.5.7"
-ooda-database = "v0.9.1"
-ooda-drivers = "v0.22.4"
-ooda-filesystem = "v0.13.5"
-ooda-firewall = "v0.13.2"
+ooda-database = "v0.10.2"
+ooda-drivers = "v0.22.6"
+ooda-filesystem = "v0.13.6"
+ooda-firewall = "v0.13.5"
 ooda-firmware = "v0.3.3"
 ooda-hardware = "v0.16.1"
 ooda-ocode = "v0.1.2"
-ooda-os = "v0.9.8"
+ooda-os = "v0.9.9"
 ooda-health = "v0.7.9"
 ooda-inference = "v0.16.0"
 ooda-kernel = "v0.35.7"
-ooda-network = "v0.15.6"
-ooda-panel = "v1.9.4"
-ooda-portal = "v1.1.4"
+ooda-network = "v0.15.7"
+ooda-panel = "v1.9.5"
+ooda-portal = "v1.2.1"
 ooda-screensaver = "v6.0.3"
 ooda-settings = "v1.4.0"
 ooda-shell = "v3.6.1"
-ooda-start = "v0.21.6"
+ooda-start = "v0.21.7"
 ooda-theme = "v1.6.0"
 ooda-vault = "v0.8.3"
 ooda-web = "v0.8.6"
 
-# @apps — openOODA-apps (16)
+# @apps — openOODA-apps (17)
 ooda-calculator = "v0.4.3"
 ooda-calendar = "v0.1.6"
 ooda-camera = "v0.7.1"
 ooda-chat = "v0.5.4"
-ooda-clock = "v0.1.7"
+ooda-clock = "v0.1.8"
 ooda-files = "v0.8.8"
-ooda-flathub = "v0.1.1"
+ooda-flathub = "v0.2.0"
 ooda-flasher = "v0.6.2"
-ooda-frame = "v0.10.3"
+ooda-frame = "v0.11.0"
 ooda-notepad = "v0.6.10"
 ooda-passwords = "v0.5.7"
 ooda-photos = "v0.8.1"
@@ -78,7 +79,7 @@ ooda-remote = "v0.5.7"
 ooda-screenshot = "v0.2.6"
 ooda-software = "v0.17.1"
 ooda-studio = "v0.7.3"
-ooda-terminal = "v2.4.2"
+ooda-terminal = "v2.4.4"
 
 # @games — openOODA-games (7)
 ooda-capella = "v0.1.5"
