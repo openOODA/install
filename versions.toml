@@ -11,8 +11,8 @@
 
 [packages]
 # @core — openOODA-core (16)
-ooda = "v2.22.13"
-ooda-bridge = "v0.9.3"
+ooda = "v2.23.0"
+ooda-bridge = "v0.10.0"
 ooda-compiler = "v0.49.0"
 ooda-database = "v0.10.2"
 ooda-inference = "v0.16.0"
