@@ -107,7 +107,7 @@ fn ps_merge_lines(fresh: List[String], prev: String, live: String) -> String {
         let p_row: String = list_get(pns, i);
         if chars_len(p_row) > 65 {
             let nm: String = ps_entry_name(p_row);
-            if !str_contains(fset, "\t" + nm + "\t") && str_contains(lset, "\t" + nm + "\t") {
+            if !str_ends_with(nm, ".sig") && !str_contains(fset, "\t" + nm + "\t") && str_contains(lset, "\t" + nm + "\t") {
                 rows = list_push(rows, p_row);
             }
         }

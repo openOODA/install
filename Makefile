@@ -44,11 +44,11 @@ install-win64: $(IW)
 
 $(IB): $(SRC)
 	@mkdir -p dist
-	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux cli/main.oo -o $(IB)
+	$(ENV) $(RESOLVED_COMP) build --forbid-recursion --target x86_64-linux cli/main.oo -o $(IB)
 
 $(IO): $(SRC)
 	@mkdir -p dist
-	$(ENV) $(RESOLVED_COMP) build --target x86_64-openooda cli/main.oo -o $(IO)
+	$(ENV) $(RESOLVED_COMP) build --forbid-recursion --target x86_64-openooda cli/main.oo -o $(IO)
 
 $(IW): $(SRC)
 	@mkdir -p dist

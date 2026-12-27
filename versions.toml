@@ -10,10 +10,12 @@
 # openOODA/install@hub into $OPENOODA_HOME/ooda-standard.
 
 [packages]
-# @core — openOODA-core (14)
+# @core — openOODA-core (16)
 ooda = "v2.22.13"
 ooda-bridge = "v0.9.3"
 ooda-compiler = "v0.49.0"
+ooda-database = "v0.10.2"
+ooda-inference = "v0.16.0"
 ooda-interface = "v0.11.2"
 ooda-knowledge = "v0.3.0"
 ooda-language = "v0.8.4"
@@ -23,10 +25,10 @@ ooda-runtime = "v6.12.3"
 ooda-sign = "v0.8.1"
 ooda-standard = "v2.48.0"
 ooda-torch = "v0.4.1"
-ooda-verify = "1.10.2"
+ooda-verify = "v1.10.2"
 ooda-version = "v0.3.4"
 
-# @system — openOODA-system (34)
+# @system — openOODA-system (31)
 ooda-2d = "v0.3.0"
 ooda-3d = "v0.4.1"
 ooda-4d = "v0.1.1"
@@ -40,16 +42,13 @@ ooda-connect = "v0.15.1"
 ooda-realms = "v0.19.1"
 ooda-dashboard = "v1.2.2"
 ooda-tools = "v0.5.7"
-ooda-database = "v0.10.2"
 ooda-drivers = "v0.22.6"
 ooda-filesystem = "v0.13.6"
 ooda-firewall = "v0.13.5"
 ooda-firmware = "v0.3.3"
 ooda-hardware = "v0.16.1"
-ooda-ocode = "v0.3.3"
 ooda-os = "v0.9.9"
 ooda-health = "v0.7.9"
-ooda-inference = "v0.16.0"
 ooda-kernel = "v0.35.7"
 ooda-network = "v0.15.7"
 ooda-panel = "v1.9.5"
@@ -62,7 +61,7 @@ ooda-theme = "v1.6.0"
 ooda-vault = "v0.8.3"
 ooda-web = "v0.8.6"
 
-# @apps — openOODA-apps (17)
+# @apps — openOODA-apps (18)
 ooda-calculator = "v0.4.3"
 ooda-calendar = "v0.1.6"
 ooda-camera = "v0.7.1"
@@ -73,6 +72,7 @@ ooda-flathub = "v0.2.0"
 ooda-flasher = "v0.6.2"
 ooda-frame = "v0.11.0"
 ooda-notepad = "v0.6.10"
+ooda-ocode = "v0.3.3"
 ooda-passwords = "v0.5.7"
 ooda-photos = "v0.8.1"
 ooda-remote = "v0.5.7"

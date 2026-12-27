@@ -1,5 +1,5 @@
 name=ooda-install
-version=2.13.5
+version=2.15.0
 layer=core
 artifact_kind=cli
 targets=openooda,linux,windows
@@ -10,5 +10,6 @@ description=Pure-.oo openOODA installer, minisign/SHA-256 verifier, and card cac
 caps=FsRead,FsWrite,Process,Env
 deps=ooda-standard
 entry=cli/main.oo
+native_flags=--forbid-recursion
 payload=cli/main.oo
 personas=ooda-install

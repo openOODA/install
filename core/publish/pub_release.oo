@@ -92,6 +92,32 @@ pub fn pub_upload_all(fs_r: &FsReadCap, sys: &ProcessCap, stage: String, repo: S
         i = i + 1;
     }
     files = pub_sort_strs(files);
+    let mut ordered: List[String] = list_new();
+    let mut cboms: List[String] = list_new();
+    let mut sums_f: List[String] = list_new();
+    i = 0;
+    while i < list_len(files) {
+        let nm: String = list_get(files, i);
+        if str_starts_with(nm, "SHA256SUMS") {
+            sums_f = list_push(sums_f, nm);
+        } else if str_starts_with(nm, "release-cbom") {
+            cboms = list_push(cboms, nm);
+        } else {
+            ordered = list_push(ordered, nm);
+        }
+        i = i + 1;
+    }
+    i = 0;
+    while i < list_len(cboms) {
+        ordered = list_push(ordered, list_get(cboms, i));
+        i = i + 1;
+    }
+    i = 0;
+    while i < list_len(sums_f) {
+        ordered = list_push(ordered, list_get(sums_f, i));
+        i = i + 1;
+    }
+    files = ordered;
     i = 0;
     while i < list_len(files) {
         let nm: String = list_get(files, i);

@@ -40,18 +40,23 @@ pub fn ins_wire_path(fs_r: &FsReadCap, fs_w: &FsWriteCap, env: &EnvCap, prefix: 
     let needle: String = prefix + "/bin";
     let block: String = "# openOODA\nexport OPENOODA_HOME=\"" + prefix +
         "\"\nexport PATH=\"" + needle + ":$PATH\"\n";
-    let _p1: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, home + "/.profile", needle, block);
+    let p1: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, home + "/.profile", needle, block);
+    if p1.is_err() { return Err(p1.err); }
     if path_exists(fs_r, home + "/.bashrc") {
-        let _p2: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, home + "/.bashrc", needle, block);
+        let p2: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, home + "/.bashrc", needle, block);
+        if p2.is_err() { return Err(p2.err); }
     }
     if path_exists(fs_r, home + "/.zshrc") {
-        let _p3: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, home + "/.zshrc", needle, block);
+        let p3: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, home + "/.zshrc", needle, block);
+        if p3.is_err() { return Err(p3.err); }
     }
     if ooda_fs_is_dir(fs_r, home + "/.config/fish") {
-        let _mk: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, home + "/.config/fish/conf.d");
+        let mk: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, home + "/.config/fish/conf.d");
+        if mk.is_err() { return Err(mk.err); }
         let fconf: String = home + "/.config/fish/conf.d/openooda.fish";
-        let _pf: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, fconf, needle,
+        let pf: Result[Bool, String] = ip_append_if_missing(fs_r, fs_w, fconf, needle,
             "fish_add_path \"" + needle + "\"\n");
+        if pf.is_err() { return Err(pf.err); }
     }
     println("  path: wired " + needle);
     return Ok("wired");

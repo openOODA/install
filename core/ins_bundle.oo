@@ -14,7 +14,20 @@ pub fn ib_member_bad(m: String) -> Bool {
     if m == "" { return false; }
     if str_starts_with(m, "/") || str_starts_with(m, "\\") { return true; }
     if str_contains(m, "..") || str_contains(m, "\\") { return true; }
+    if str_contains(m, ":") || str_contains(m, " -> ") { return true; }
     return false;
+}
+
+pub fn ib_tvzf_line_bad(raw_ln: String) -> Bool {
+    let ln: String = str_trim(raw_ln);
+    if ln == "" { return false; }
+    let t: String = char_at(ln, 0);
+    if t != "-" && t != "d" { return true; }
+    if str_contains(ln, " -> ") { return true; }
+    let parts: List[String] = str_split(ln, " ");
+    if list_len(parts) == 0 { return true; }
+    let m: String = list_get(parts, list_len(parts) - 1);
+    return ib_member_bad(m);
 }
 
 pub fn ib_check_tar_list(raw: String) -> Result[Void, String] {
@@ -25,7 +38,7 @@ pub fn ib_check_tar_list(raw: String) -> Result[Void, String] {
     let mut i: Int = 0;
     while i < list_len(lines) {
         let m: String = str_trim(list_get(lines, i));
-        if ib_member_bad(m) {
+        if ib_tvzf_line_bad(m) {
             return Err("refused untrusted archive member: " + m);
         }
         i = i + 1;
@@ -54,7 +67,8 @@ pub fn ins_install_bundle(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap,
     let url: String = "https://github.com/openOODA/install/releases/download/hub/" + spec.asset;
     let curl_bin: String = ins_curl_bin(spec.is_win);
     let dl: Result[Int, String] = sys_exec_wait(sys, curl_bin,
-        ["-fsSL", "--max-time", "180", "-o", tmp, url]);
+        ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2",
+         "--max-time", "180", "-o", tmp, url]);
     if dl.is_err() || dl.val != 0 {
         let _rm0: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err("bundle download failed: " + spec.asset);
@@ -70,7 +84,7 @@ pub fn ins_install_bundle(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap,
         return Err(vr.err);
     }
     let tar_bin: String = ins_tar_bin(spec.is_win);
-    let lst: Result[String, String] = sys_exec(sys, tar_bin, "-tzf", tmp);
+    let lst: Result[String, String] = sys_exec(sys, tar_bin, "-tvzf", tmp);
     if lst.is_err() {
         let _rm3: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err("bundle inspect failed: " + spec.asset);
@@ -85,7 +99,9 @@ pub fn ins_install_bundle(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap,
         let _rm5: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
         return Err(mk.err);
     }
-    let ex: Result[Int, String] = sys_exec_wait(sys, tar_bin, ["-xzf", tmp, "-C", spec.dest_dir]);
+    let ex: Result[Int, String] = sys_exec_wait(sys, tar_bin,
+        ["--force-local", "--no-same-owner", "--no-same-permissions",
+         "-xzf", tmp, "-C", spec.dest_dir]);
     let _rm6: Result[Void, String] = ooda_fs_remove_file(fs_w, tmp);
     if ex.is_err() || ex.val != 0 { return Err("bundle unpack failed: " + spec.asset); }
     println("  ok bundle " + spec.asset + " -> " + spec.dest_dir);

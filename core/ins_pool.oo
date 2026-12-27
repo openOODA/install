@@ -34,14 +34,23 @@ pub fn ins_valid_profile(p: String) -> Bool {
 pub fn ins_clean_name(s: String) -> Bool {
     if s == "" || s == "." || s == ".." { return false; }
     if str_starts_with(s, "-") || str_contains(s, "..") { return false; }
-    if str_contains(s, "/") || str_contains(s, "\\") { return false; }
-    if str_contains(s, " ") || str_contains(s, "\t") || str_contains(s, "\n") { return false; }
+    let okc: String = "abcdefghijklmnopqrstuvwxyz0123456789._-";
+    let mut i: Int = 0;
+    while i < chars_len(s) {
+        if !str_contains(okc, char_at(s, i)) { return false; }
+        i = i + 1;
+    }
     return true;
 }
 
 pub fn ins_clean_prefix(p: String) -> Bool {
     if p == "" || str_contains(p, "..") { return false; }
-    if str_contains(p, "\n") || str_contains(p, "\r") || str_contains(p, "\t") { return false; }
+    let okc: String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/._+-:";
+    let mut i: Int = 0;
+    while i < chars_len(p) {
+        if !str_contains(okc, char_at(p, i)) { return false; }
+        i = i + 1;
+    }
     return true;
 }
 
@@ -87,6 +96,22 @@ fn ip_push_unique(dst0: List[String], src: List[String]) -> List[String] {
     return dst;
 }
 
+pub fn ins_group_pkgs(grp: String) -> List[String] {
+    if grp == "@ai" || grp == "ai" {
+        return ["ooda-inference", "ooda-agent", "ooda-ore", "ooda-torch", "ooda-knowledge"];
+    }
+    if grp == "@os" || grp == "os" { return ["ooda-os", "ooda-flasher"]; }
+    if grp == "@desktop-apps" || grp == "desktop-apps" { return ins_desktop_pkgs(); }
+    if grp == "@default" || grp == "default" { return ins_default_pool_for(false, "linux"); }
+    if grp == "@core" || grp == "core" {
+        return ["ooda", "ooda-bridge", "ooda-compiler", "ooda-database", "ooda-inference",
+            "ooda-interface", "ooda-knowledge", "ooda-language", "ooda-ore", "ooda-package",
+            "ooda-runtime", "ooda-sign", "ooda-standard", "ooda-torch", "ooda-verify",
+            "ooda-version"];
+    }
+    return list_new();
+}
+
 pub fn ins_resolve_pkgs_for(opts: InsOpts, tgt: String) -> List[String] {
     let mut out: List[String] = list_new();
     let has_explicit: Bool = list_len(opts.pkgs) > 0 || list_len(opts.groups) > 0;
@@ -94,8 +119,13 @@ pub fn ins_resolve_pkgs_for(opts: InsOpts, tgt: String) -> List[String] {
         out = ip_push_unique(out, ins_default_pool_for(opts.minimal, tgt));
     }
     if opts.desktop { out = ip_push_unique(out, ins_desktop_pkgs()); }
-    if opts.ai { out = ip_push_unique(out, ["ooda-inference"]); }
-    if opts.os_flag { out = ip_push_unique(out, ["ooda-os", "ooda-flasher"]); }
+    if opts.ai { out = ip_push_unique(out, ins_group_pkgs("@ai")); }
+    if opts.os_flag { out = ip_push_unique(out, ins_group_pkgs("@os")); }
+    let mut gi: Int = 0;
+    while gi < list_len(opts.groups) {
+        out = ip_push_unique(out, ins_group_pkgs(list_get(opts.groups, gi)));
+        gi = gi + 1;
+    }
     out = ip_push_unique(out, opts.pkgs);
     return out;
 }

@@ -95,9 +95,6 @@ pub fn ins_minisign_pinned_keys() -> List[String] {
     let c0: String = "untrusted comment: minisign public key 039CC46D8F643413\n";
     let k0: String = "RWQTNGSPbcScA6IEX1B/JAb9qX8Iq1vKAIYG+Js8bxqjFO+EtMmLWndI\n";
     keys = list_push(keys, c0 + k0);
-    let c1: String = "untrusted comment: minisign public key 277FA16619093695\n";
-    let k1: String = "RWSVNgkZZqF/J69AVhWiL6wkIrR/rGIMbfhG/x3uFVT0GJatxu0toyO+\n";
-    keys = list_push(keys, c1 + k1);
     return keys;
 }
 

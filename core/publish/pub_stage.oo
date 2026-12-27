@@ -52,25 +52,26 @@ pub fn pub_copy_file(fs_r: &FsReadCap, fs_w: &FsWriteCap, src: String, dst: Stri
 
 fn ps_walk_rels(fs_r: &FsReadCap, root: String, rel: String, skip_b: Bool) -> List[String] {
     let mut out: List[String] = list_new();
-    let dir: String = if rel == "" { root } else { root + "/" + rel };
-    let ents: List[String] = ooda_fs_read_dir(fs_r, dir);
-    let mut i: Int = 0;
-    while i < list_len(ents) {
-        let nm: String = list_get(ents, i);
-        i = i + 1;
-        if nm == "." || nm == "" || nm == ".git" || nm == ".ooda-cache" { continue; }
-        if skip_b && (nm == "bin" || nm == "dist") { continue; }
-        let sub: String = if rel == "" { nm } else { rel + "/" + nm };
-        let full: String = root + "/" + sub;
-        if ooda_fs_is_dir(fs_r, full) {
-            let ch: List[String] = ps_walk_rels(fs_r, root, sub, skip_b);
-            let mut k: Int = 0;
-            while k < list_len(ch) {
-                out = list_push(out, list_get(ch, k));
-                k = k + 1;
+    let mut work: List[String] = [rel];
+    let mut wi: Int = 0;
+    while wi < list_len(work) {
+        let cur: String = list_get(work, wi);
+        wi = wi + 1;
+        let dir: String = if cur == "" { root } else { root + "/" + cur };
+        let ents: List[String] = ooda_fs_read_dir(fs_r, dir);
+        let mut i: Int = 0;
+        while i < list_len(ents) {
+            let nm: String = list_get(ents, i);
+            i = i + 1;
+            if nm == "." || nm == "" || nm == ".git" || nm == ".ooda-cache" { continue; }
+            if skip_b && (nm == "bin" || nm == "dist") { continue; }
+            let sub: String = if cur == "" { nm } else { cur + "/" + nm };
+            let full: String = root + "/" + sub;
+            if ooda_fs_is_dir(fs_r, full) {
+                work = list_push(work, sub);
+            } else {
+                out = list_push(out, sub);
             }
-        } else {
-            out = list_push(out, sub);
         }
     }
     return out;

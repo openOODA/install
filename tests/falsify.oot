@@ -14,6 +14,6 @@ selftest_sha|--selftest-sha|0|selftest-sha|FAIL
 selftest_sig|--selftest-sig|0|selftest-sig|FAIL
 dry_run_desktop|--dry-run --yes --profile desktop --no-path|0|dry-run|FAIL
 unknown_flag|--bogus-flag-zzz|2|unknown|OOCARD1
-missing_pkg_arg|--pkg|2|missing|OOCARD1
+missing_pkg_arg|--pkg|2|--pkg requires an argument|OOCARD1
 swallowed_pkg_arg|--pkg --group|2|ooda-install|OOCARD1
 traversal_prefix|--prefix ..|2|ooda-install|OOCARD1
