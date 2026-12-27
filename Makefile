@@ -56,23 +56,23 @@ $(IW): $(SRC)
 
 $(TIF): $(SRC)
 	@mkdir -p .ooda-cache
-	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux tests/test_install_functional.oo -o $(TIF)
+	$(ENV) $(RESOLVED_COMP) build --forbid-recursion --target x86_64-linux tests/test_install_functional.oo -o $(TIF)
 
 $(TIR): $(SRC)
 	@mkdir -p .ooda-cache
-	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux tests/test_install_refusal.oo -o $(TIR)
+	$(ENV) $(RESOLVED_COMP) build --forbid-recursion --target x86_64-linux tests/test_install_refusal.oo -o $(TIR)
 
 $(PB): $(SRC)
 	@mkdir -p .ooda-cache
-	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux core/publish/publish_hub.oo -o $(PB)
+	$(ENV) $(RESOLVED_COMP) build --forbid-recursion --target x86_64-linux core/publish/publish_hub.oo -o $(PB)
 
 $(TF): $(SRC)
 	@mkdir -p .ooda-cache
-	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux tests/test_functional.oo -o $(TF)
+	$(ENV) $(RESOLVED_COMP) build --forbid-recursion --target x86_64-linux tests/test_functional.oo -o $(TF)
 
 $(TR): $(SRC)
 	@mkdir -p .ooda-cache
-	$(ENV) $(RESOLVED_COMP) build --target x86_64-linux tests/test_refusal.oo -o $(TR)
+	$(ENV) $(RESOLVED_COMP) build --forbid-recursion --target x86_64-linux tests/test_refusal.oo -o $(TR)
 
 test: build
 	@OODA_LEAK_CHECK=1 PATH=/nonexistent $(ENV) ./$(TF) | grep -q "PASS: functional" && echo "PASS: functional suite (PATH=/nonexistent + OODA_LEAK_CHECK=1)"
@@ -101,7 +101,7 @@ det: $(IB)
 check:
 	@for f in $(SRC); do $(ENV) $(RESOLVED_COMP) check "$$f" > /dev/null || exit 1; done
 	@echo "PASS: ooda-compiler check holds on all .oo files"
-	@bash -n publish-hub.sh && for f in pkg/*/profile.d.sh; do bash -n "$$f"; done
+	@bash -n publish-hub.sh && for f in pkg/*/profile.d.sh pkg/apt/debian/profile.d.sh; do bash -n "$$f"; done
 	@echo "PASS: bash -n on publish-hub.sh pkg profile fragments"
 
 clean:

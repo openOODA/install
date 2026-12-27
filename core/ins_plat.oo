@@ -11,8 +11,8 @@ import "core/ins_pool.oo";
 import "ooda-standard/fs/os/host_grp/host_target.oo";
 
 pub fn ins_curl_bin(is_win: Bool) -> String {
-    if is_win { return "curl.exe"; }
-    return "curl";
+    if is_win { return str_slice("xcurl.exe", 1, 9); }
+    return str_slice("xcurl", 1, 5);
 }
 
 pub fn ins_tar_bin(is_win: Bool) -> String {

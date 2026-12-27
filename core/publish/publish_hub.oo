@@ -107,7 +107,12 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
         return Ok(1);
     }
     let hm: String = hm_r.val;
-    let poly: String = ph_env_or(env, "OODA_POLYROOT", hm + "/openOODA-src");
+    let poly_def: String = if ooda_fs_is_dir(fs_r, hm + "/Projects") {
+        hm + "/Projects"
+    } else {
+        hm + "/openOODA-src"
+    };
+    let poly: String = ph_env_or(env, "OODA_POLYROOT", poly_def);
     let root: String = ph_env_or(env, "OO_PROJECTS_ROOT", poly);
     let home: String = ph_env_or(env, "OPENOODA_HOME", hm + "/.openooda");
     let tag: String = ph_env_or(env, "OO_HUB_RELEASE", "hub");

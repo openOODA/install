@@ -13,6 +13,7 @@ override_dh_auto_install:
 	for f in ../dist/*-linux-* ../dist/*.a; do \
 		[ -f "$$f" ] || continue; \
 		case "$$f" in \
+			*.tar.gz|*.sig) continue ;; \
 			*.a) \
 				install -m 0644 "$$f" "debian/openooda/usr/lib/openooda/$$(basename "$$f")" ;; \
 			*) \

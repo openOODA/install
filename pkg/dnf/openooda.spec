@@ -1,11 +1,12 @@
 Name:           openooda
-Version:        2.13.5
+Version:        2.15.0
 Release:        1%{?dist}
 Summary:        openOODA — Primary Systems Language for the AI Era
 License:        Apache-2.0
 URL:            https://openooda.org
 Source0:        https://github.com/openOODA/install/archive/v%{version}.tar.gz
-BuildArch:      x86_64 aarch64
+Source1:        profile.d.sh
+ExclusiveArch:  x86_64 aarch64
 
 %description
 openOODA — Primary Systems Language for the AI Era.
@@ -20,6 +21,7 @@ mkdir -p %{buildroot}/etc/profile.d
 for f in %{_sourcedir}/../dist/*-linux-* %{_sourcedir}/../dist/*.a; do
   [ -f "$f" ] || continue
   case "$f" in
+    *.tar.gz|*.sig) continue ;;
     *.a)
       install -m 0644 "$f" "%{buildroot}/usr/lib/openooda/$(basename "$f")" ;;
     *)
@@ -40,6 +42,8 @@ install -m 0644 %{_sourcedir}/profile.d.sh %{buildroot}/etc/profile.d/openooda.s
 /etc/profile.d/openooda.sh
 
 %changelog
+* Sun Dec 27 2026 openOODA Authors <ops@openooda.org> - 2.15.0-1
+- Sync packaging with VERSION 2.15.0; harden tar/prefix/curl/minisign, skip .tar.gz/.sig in /usr/bin, set OODA_RUNTIME_ROOT
 * Tue Dec 15 2026 openOODA Authors <ops@openooda.org> - 2.13.4-1
 - Sync packaging with VERSION 2.13.4; pin hub release URLs instead of latest
 * Mon Dec 14 2026 openOODA Authors <ops@openooda.org> - 2.13.3-1

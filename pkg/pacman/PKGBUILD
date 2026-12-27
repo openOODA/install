@@ -1,5 +1,5 @@
 pkgname=openooda
-pkgver=2.13.5
+pkgver=2.15.0
 pkgrel=1
 pkgdesc="openOODA — Primary Systems Language for the AI Era"
 arch=('x86_64' 'aarch64')
@@ -8,7 +8,7 @@ license=('Apache-2.0')
 depends=()
 makedepends=()
 source=('profile.d.sh')
-sha256sums=('99de060fb8a1818efefe60ae6c978734ad4b6071d881125dea9da5ea15c6f247')
+sha256sums=('74953dab1771826237207458b5107732dac62757028a16c723d8e7fdf43ea225')
 
 package() {
     mkdir -p "${pkgdir}/usr/bin"
@@ -17,6 +17,7 @@ package() {
     for f in "${srcdir}/../dist/"*-linux-* "${srcdir}/../dist/"*.a; do
         [ -f "$f" ] || continue
         case "$f" in
+            *.tar.gz|*.sig) continue ;;
             *.a)
                 install -m 0644 "$f" "${pkgdir}/usr/lib/openooda/$(basename "$f")" ;;
             *)
