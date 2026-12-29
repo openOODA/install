@@ -60,11 +60,12 @@ fn tf_test_parsing() -> Int {
         !tf_has_pkg(min_pool, "ooda-theme") && !tf_has_pkg(min_pool, "ooda-connect");
     p = tf_expect(min_ok, "--minimal resolves 6-package core pool", p);
     let r_all: Result[InsOpts, String] = ins_parse_args(["--desktop", "--ai", "--os",
-        "--prefix", ".ooda-cache/oo-test", "--pkg", "ooda-archive", "--group", "@core"]);
+        "--prefix", ".ooda-cache/oo-test", "--pkg", "ooda-archive", "--group", "@core", "--group", "@desktop"]);
     let all_pool: List[String] = if r_all.is_ok() { ins_resolve_pkgs(r_all.val) } else { list_new() };
     let all_ok: Bool = r_all.is_ok() && r_all.val.prefix == ".ooda-cache/oo-test" &&
         tf_has_pkg(all_pool, "ooda-terminal") && tf_has_pkg(all_pool, "ooda-inference") &&
-        tf_has_pkg(all_pool, "ooda-os") && tf_has_pkg(all_pool, "ooda-archive");
+        tf_has_pkg(all_pool, "ooda-os") && tf_has_pkg(all_pool, "ooda-archive") &&
+        tf_has_pkg(all_pool, "ooda-greeter") && tf_has_pkg(all_pool, "ooda-compositor");
     p = tf_expect(all_ok, "--desktop --ai --os --prefix --pkg --group", p);
     let r_card: Result[InsOpts, String] = ins_parse_args(["about", "--card"]);
     p = tf_expect(r_card.is_ok() && r_card.val.action == "about-card", "about --card parses", p);
@@ -122,12 +123,17 @@ fn tf_test_card_cache(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap) -> 
     let sg: Result[String, String] = ins_selftest_sig();
     p = tf_expect(sg.is_ok(), "ins_selftest_sig passes", p);
     let pkeys: List[String] = ins_minisign_pinned_keys();
-    let pkeys_ok: Bool = list_len(&pkeys) == 2 &&
+    let pkeys_ok: Bool = list_len(&pkeys) == 1 &&
         str_contains(list_get(&pkeys, 0), "039CC46D8F643413") &&
-        str_contains(list_get(&pkeys, 1), "277FA16619093695");
-    p = tf_expect(pkeys_ok, "ins_minisign_pinned_keys includes 039CC46D8F643413 and 277FA16619093695", p);
-    let tb: Result[Void, String] = ib_check_tar_list("AGENTS.md\ncards/ooda.md\ncore/anchor.oo\n");
-    p = tf_expect(tb.is_ok(), "ib_check_tar_list accepts safe tar entries", p);
+        !str_contains(list_get(&pkeys, 0), "277FA16619093695");
+    p = tf_expect(pkeys_ok, "ins_minisign_pinned_keys pins active 039CC46D8F643413 key only", p);
+    let tvzf_ok: String = "-rw-r--r-- 0/0 12 2026-01-01 00:00 AGENTS.md\n" +
+        "drwxr-xr-x 0/0 0 2026-01-01 00:00 cards/\n" +
+        "-rw-r--r-- 0/0 24 2026-01-01 00:00 core/anchor.oo\n";
+    let tvzf_sym: String = "lrwxrwxrwx 0/0 0 2026-01-01 00:00 bad -> /etc/passwd\n";
+    let tb: Result[Void, String] = ib_check_tar_list(tvzf_ok);
+    p = tf_expect(tb.is_ok() && ib_check_tar_list(tvzf_sym).is_err(),
+        "ib_check_tar_list accepts safe tar -tvzf entries and refuses symlinks", p);
     let td: String = ".ooda-cache/oo-ins-fn-test";
     let cards: String = td + "/nested/cards";
     let mk: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, cards);
