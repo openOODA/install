@@ -46,13 +46,13 @@ fn tf_test_parsing() -> Int {
         tf_has_pkg(pool, "ooda-verify") && tf_has_pkg(pool, "ooda-theme") &&
         tf_has_pkg(pool, "ooda-frame") && tf_has_pkg(pool, "ooda-software") &&
         tf_has_pkg(pool, "ooda-tools") && tf_has_pkg(pool, "ooda-connect") &&
-        !tf_has_pkg(pool, "ooda-2d") && !tf_has_pkg(pool, "ooda-3d");
+        !tf_has_pkg(pool, "ooda-2d") && !tf_has_pkg(pool, "ooda-3d") && !tf_has_pkg(pool, "ooda-4d");
     p = tf_expect(pool_ok, "default pool has 11 canonical packages", p);
     let win_pool: List[String] = ins_default_pool_for(false, "windows");
     let win_pool_ok: Bool = list_len(win_pool) == 9 && tf_has_pkg(win_pool, "ooda") &&
         tf_has_pkg(win_pool, "ooda-package") && tf_has_pkg(win_pool, "ooda-tools") &&
         !tf_has_pkg(win_pool, "ooda-2d") && !tf_has_pkg(win_pool, "ooda-3d") &&
-        !tf_has_pkg(win_pool, "ooda-compiler");
+        !tf_has_pkg(win_pool, "ooda-4d") && !tf_has_pkg(win_pool, "ooda-compiler");
     p = tf_expect(win_pool_ok, "windows default pool omits retired and compiler", p);
     let r_min: Result[InsOpts, String] = ins_parse_args(["--minimal", "--dry-run"]);
     let min_pool: List[String] = if r_min.is_ok() { ins_resolve_pkgs(r_min.val) } else { list_new() };

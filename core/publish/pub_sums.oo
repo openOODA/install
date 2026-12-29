@@ -34,7 +34,9 @@ pub fn pub_is_canonical_asset(name: String) -> Bool {
         str_starts_with(base, "ooda-edit-") || str_starts_with(base, "ooda-canvas-") ||
         str_starts_with(base, "ooda-store-") || str_starts_with(base, "ooda-audio-") ||
         str_starts_with(base, "ooda-player-") || str_starts_with(base, "ooda-container-") ||
-        str_starts_with(base, "ooda-realm-") { return false; }
+        str_starts_with(base, "ooda-realm-") || str_starts_with(base, "ooda-agent-") ||
+        str_starts_with(base, "ooda-2d-") || str_starts_with(base, "ooda-3d-") ||
+        str_starts_with(base, "ooda-4d-") { return false; }
     if base == "SHA256SUMS" || base == "cap_table.oot" || base == "libooda-runtime.a" ||
         base == "release-cbom.oot" || base == "ooda-install-openooda-x86_64" ||
         base == "ooda-standard-linux-x86_64.tar.gz" || base == "openooda-codex-linux-x86_64.tar.gz" ||
