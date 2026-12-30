@@ -100,7 +100,7 @@ pub fn ins_group_pkgs(grp: String) -> List[String] {
     if grp == "@ai" || grp == "ai" {
         return ["ooda-inference", "ooda-ocode", "ooda-ore", "ooda-torch", "ooda-knowledge"];
     }
-    if grp == "@os" || grp == "os" { return ["ooda-os", "ooda-flasher"]; }
+    if grp == "@os" || grp == "os" { return ["ooda-os", "ooda-linux", "ooda-flasher"]; }
     if grp == "@desktop" || grp == "desktop" {
         return ["ooda-compositor", "ooda-greeter", "ooda-portal", "ooda-screensaver",
             "ooda-theme", "ooda-realms", "ooda-panel", "ooda-settings", "ooda-terminal",
@@ -109,7 +109,7 @@ pub fn ins_group_pkgs(grp: String) -> List[String] {
     if grp == "@desktop-apps" || grp == "desktop-apps" { return ins_desktop_pkgs(); }
     if grp == "@default" || grp == "default" { return ins_default_pool_for(false, "linux"); }
     if grp == "@core" || grp == "core" {
-        return ["ooda", "ooda-bridge", "ooda-compiler", "ooda-database", "ooda-inference",
+        return ["ooda", "ooda-bridge", "ooda-compiler", "ooda-database", "ooda-engine", "ooda-inference",
             "ooda-knowledge", "ooda-language", "ooda-ore", "ooda-package",
             "ooda-runtime", "ooda-sign", "ooda-standard", "ooda-torch", "ooda-verify",
             "ooda-version"];
