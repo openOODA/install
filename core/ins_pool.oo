@@ -110,7 +110,7 @@ pub fn ins_group_pkgs(grp: String) -> List[String] {
     if grp == "@default" || grp == "default" { return ins_default_pool_for(false, "linux"); }
     if grp == "@core" || grp == "core" {
         return ["ooda", "ooda-bridge", "ooda-compiler", "ooda-database", "ooda-inference",
-            "ooda-interface", "ooda-knowledge", "ooda-language", "ooda-ore", "ooda-package",
+            "ooda-knowledge", "ooda-language", "ooda-ore", "ooda-package",
             "ooda-runtime", "ooda-sign", "ooda-standard", "ooda-torch", "ooda-verify",
             "ooda-version"];
     }
