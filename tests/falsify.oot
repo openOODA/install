@@ -7,7 +7,7 @@ about_card_eq|about --card=OOCARD1|0|name=ooda-install|error
 about_json|about --json|0|"schema":"OOCARD1"|error
 about_card_json|about --card --json|0|"name":"ooda-install"|error
 about_card_bogus|about --card BOGUS|2|unknown card schema|OOCARD1
-about_bogus_flag|about --bogus|2|usage:|OOCARD1
+about_bogus_flag|about --bogus|2|usage:|name=ooda-install
 help|--help|0|openOODA installer|error
 version|--version|0|openOODA installer|error
 selftest_sha|--selftest-sha|0|selftest-sha|FAIL

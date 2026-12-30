@@ -43,8 +43,9 @@ build-windows: $(IW)
 install-win64: $(IW)
 
 $(IB): $(SRC)
-	@mkdir -p dist
+	@mkdir -p dist bin
 	$(ENV) $(RESOLVED_COMP) build --forbid-recursion --target x86_64-linux cli/main.oo -o $(IB)
+	@install -m 0755 $(IB) bin/ooda-install
 
 $(IO): $(SRC)
 	@mkdir -p dist
