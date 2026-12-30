@@ -63,7 +63,7 @@ fn tf_test_parsing() -> Int {
         "--prefix", ".ooda-cache/oo-test", "--pkg", "ooda-archive", "--group", "@core", "--group", "@desktop"]);
     let all_pool: List[String] = if r_all.is_ok() { ins_resolve_pkgs(r_all.val) } else { list_new() };
     let all_ok: Bool = r_all.is_ok() && r_all.val.prefix == ".ooda-cache/oo-test" &&
-        tf_has_pkg(all_pool, "ooda-terminal") && tf_has_pkg(all_pool, "ooda-inference") &&
+        tf_has_pkg(all_pool, "ooda-terminal") && tf_has_pkg(all_pool, "ooda-engine") &&
         tf_has_pkg(all_pool, "ooda-os") && tf_has_pkg(all_pool, "ooda-archive") &&
         tf_has_pkg(all_pool, "ooda-greeter") && tf_has_pkg(all_pool, "ooda-compositor");
     p = tf_expect(all_ok, "--desktop --ai --os --prefix --pkg --group", p);

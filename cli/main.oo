@@ -45,7 +45,7 @@ fn ci_print_help() -> Void {
     println("  --yes, -y           auto-confirm non-interactive install");
     println("  --minimal           install only core CLI toolchain (6 packages)");
     println("  --desktop           add core desktop apps");
-    println("  --ai                add ooda-inference");
+    println("  --ai                add ooda-engine");
     println("  --os                add ooda-os and ooda-flasher");
     println("  --profile <name>    preset profile (minimal|desktop|ai|os)");
     println("  --prefix <dir>      install into <dir> (default: ~/.openooda or %USERPROFILE%\\.openooda)");
