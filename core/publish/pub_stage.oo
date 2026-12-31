@@ -180,13 +180,13 @@ pub fn pub_stage_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, root
 }
 
 pub fn pub_stage_images(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, root: String, home: String,
-    stage: String) -> Result[Int, String] {
+    stage: String, want_iso: Bool) -> Result[Int, String] {
     let mut cnt: Int = 0;
     let iso_live: String = home + "/images/openooda-live-x86_64.iso";
     let iso_alt: String = home + "/images/ooda-os-x86_64.iso";
     let iso_src: String = if path_exists(fs_r, iso_live) { iso_live }
         else if path_exists(fs_r, iso_alt) { iso_alt } else { "" };
-    if iso_src != "" {
+    if want_iso && iso_src != "" {
         let iso_out: String = stage + "/ooda-os-x86_64.iso";
         let _ci: Result[Int, String] = pub_copy_file(fs_r, fs_w, iso_src, iso_out);
         if path_exists(fs_r, iso_out) {

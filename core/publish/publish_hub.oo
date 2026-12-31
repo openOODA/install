@@ -42,7 +42,13 @@ fn ph_stage_pkgs(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, root: St
         if st_r.is_err() { return Err(match st_r { Ok(_) => "", Err(e) => e }); }
         i = i + 1;
     }
-    let _im: Result[Int, String] = pub_stage_images(fs_r, fs_w, sys, root, home, stage);
+    let mut want_iso: Bool = false;
+    let mut wi: Int = 0;
+    while wi < list_len(pkgs) {
+        if list_get(pkgs, wi) == "ooda-os" { want_iso = true; }
+        wi = wi + 1;
+    }
+    let _im: Result[Int, String] = pub_stage_images(fs_r, fs_w, sys, root, home, stage, want_iso);
     return Ok(list_len(pkgs));
 }
 

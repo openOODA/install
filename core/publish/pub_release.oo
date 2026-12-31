@@ -79,6 +79,27 @@ pub fn pub_prune_assets(sys: &ProcessCap, repo: String, tag: String) -> Result[I
     return Ok(pruned);
 }
 
+fn pub_upload_batch(sys: &ProcessCap, stage: String, repo: String, tag: String,
+    batch: List[String]) -> Result[Int, String] {
+    if list_len(batch) == 0 { return Ok(0); }
+    let mut uav: List[String] = ["release", "upload", tag];
+    let mut j: Int = 0;
+    while j < list_len(batch) {
+        let nm: String = list_get(batch, j);
+        println("  upload " + nm);
+        uav = list_push(uav, stage + "/" + nm);
+        j = j + 1;
+    }
+    uav = list_push(uav, "-R");
+    uav = list_push(uav, repo);
+    uav = list_push(uav, "--clobber");
+    let ur: Result[Int, String] = sys_exec_wait(sys, "gh", uav);
+    if ur.is_err() || ur.val != 0 {
+        return Err("upload failed for batch starting with " + list_get(batch, 0));
+    }
+    return Ok(list_len(batch));
+}
+
 pub fn pub_upload_all(fs_r: &FsReadCap, sys: &ProcessCap, stage: String, repo: String,
     tag: String) -> Result[Int, String] {
     let raw: List[String] = ooda_fs_read_dir(fs_r, stage);
@@ -93,7 +114,7 @@ pub fn pub_upload_all(fs_r: &FsReadCap, sys: &ProcessCap, stage: String, repo: S
         i = i + 1;
     }
     files = pub_sort_strs(files);
-    let mut ordered: List[String] = list_new();
+    let mut regular: List[String] = list_new();
     let mut cboms: List[String] = list_new();
     let mut sums_f: List[String] = list_new();
     i = 0;
@@ -104,35 +125,42 @@ pub fn pub_upload_all(fs_r: &FsReadCap, sys: &ProcessCap, stage: String, repo: S
         } else if str_starts_with(nm, "release-cbom") {
             cboms = list_push(cboms, nm);
         } else {
-            ordered = list_push(ordered, nm);
+            regular = list_push(regular, nm);
         }
         i = i + 1;
     }
+    let mut total: Int = 0;
+    i = 0;
+    while i < list_len(regular) {
+        let mut batch: List[String] = list_new();
+        let mut k: Int = 0;
+        while k < 16 && (i + k) < list_len(regular) {
+            batch = list_push(batch, list_get(regular, i + k));
+            k = k + 1;
+        }
+        let br: Result[Int, String] = pub_upload_batch(sys, stage, repo, tag, batch);
+        if br.is_err() { return br; }
+        total = total + br.val;
+        i = i + k;
+    }
+    let mut final_batch: List[String] = list_new();
     i = 0;
     while i < list_len(cboms) {
-        ordered = list_push(ordered, list_get(cboms, i));
+        final_batch = list_push(final_batch, list_get(cboms, i));
         i = i + 1;
     }
     i = 0;
     while i < list_len(sums_f) {
-        ordered = list_push(ordered, list_get(sums_f, i));
+        final_batch = list_push(final_batch, list_get(sums_f, i));
         i = i + 1;
     }
-    files = ordered;
-    i = 0;
-    while i < list_len(files) {
-        let nm: String = list_get(files, i);
-        let fp: String = stage + "/" + nm;
-        println("  upload " + nm);
-        let uav: List[String] = ["release", "upload", tag, fp, "-R", repo, "--clobber"];
-        let ur: Result[Int, String] = sys_exec_wait(sys, "gh", uav);
-        if ur.is_err() || ur.val != 0 { return Err("upload failed for " + nm); }
-        i = i + 1;
-    }
+    let fr: Result[Int, String] = pub_upload_batch(sys, stage, repo, tag, final_batch);
+    if fr.is_err() { return fr; }
+    total = total + fr.val;
     let cr: Result[String, String] = sys_exec(sys, "gh", "release", "view", tag, "-R", repo,
         "--json", "assets", "-q", ".assets | length");
     if cr.is_ok() { println("  release now carries " + str_trim(cr.val) + " assets"); }
-    return Ok(list_len(files));
+    return Ok(total);
 }
 
 pub fn pub_cbom_keys_ok(sk: String, sk2: String, pk: String, pk2: String) -> Bool {
