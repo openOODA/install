@@ -60,6 +60,7 @@ fn t_refuse_pub() -> Int {
     let bad_ret: Bool = !pub_is_canonical_asset("ooda-container-linux-x86_64") &&
         !pub_is_canonical_asset("ooda-container-linux-x86_64.sig") &&
         !pub_is_canonical_asset("ooda-realm-linux-x86_64") &&
+        !pub_is_canonical_asset("ooda-cartridge-linux-x86_64") &&
         !pub_is_canonical_asset("evil-cbom.oot.cosig");
     p = tr_expect_ok(bad_ret, "retired container/realm and bogus cosig refused", p);
     let bad_keys: Bool = !pub_cbom_keys_ok("", "a", "b", "c") &&

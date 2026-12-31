@@ -15,7 +15,7 @@ pub fn pub_is_archived_asset(name: String) -> Bool {
     let pfxs: List[String] = ["ooda-binary-", "ooda-build-", "ooda-format-",
         "ooda-provenance-", "ooda-modem-", "ooda-disk-", "ooda-list-",
         "ooda-sandbox-", "ooda-text-", "ooda-read-", "ooda-machine-",
-        "ooda-console-", "ooda-emulator-"];
+        "ooda-console-", "ooda-emulator-", "ooda-cartridge-"];
     let mut i: Int = 0;
     while i < list_len(pfxs) {
         if str_starts_with(name, list_get(pfxs, i)) { return true; }

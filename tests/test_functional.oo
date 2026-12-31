@@ -87,7 +87,8 @@ fn t_publish(fs: &FsReadCap) -> Int {
         pub_is_canonical_asset("ooda-simulation-linux-x86_64") &&
         pub_is_canonical_asset("ooda-forge-linux-x86_64") &&
         pub_is_canonical_asset("ooda-loop-linux-x86_64") &&
-        pub_is_canonical_asset("ooda-cartridge-linux-x86_64");
+        pub_is_canonical_asset("ooda-facts-linux-x86_64") &&
+        pub_is_retired_asset("ooda-cartridge-linux-x86_64");
     p = t_expect(cb_ok, "CBOM .oot/.cosig and openooda installer canonical; container/realm retired", p);
     p = t_expect(pub_cbom_keys_ok("k.mldsa87.sk", "k.slh256f.sk", "k.mldsa87.pk", "k.slh256f.pk"),
         "pub_cbom_keys_ok accepts clean Cat-5 key paths", p);
