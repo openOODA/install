@@ -17,6 +17,8 @@ fn ps_find_repo(fs_r: &FsReadCap, root: String, pkg: String) -> String {
         if ooda_fs_is_dir(fs_r, d) { return d; }
         i = i + 1;
     }
+    let nested: String = root + "/openOODA-apps/ooda-ocode/apps/" + pkg;
+    if ooda_fs_is_dir(fs_r, nested) { return nested; }
     return "";
 }
 

@@ -98,7 +98,7 @@ fn ip_push_unique(dst0: List[String], src: List[String]) -> List[String] {
 
 pub fn ins_group_pkgs(grp: String) -> List[String] {
     if grp == "@ai" || grp == "ai" {
-        return ["ooda-engine", "ooda-ocode", "ooda-loop", "ooda-forge", "ooda-facts"];
+        return ["ooda-engine", "ooda-ocode", "ooda-code", "ooda-loop", "ooda-forge", "ooda-facts"];
     }
     if grp == "@os" || grp == "os" { return ["ooda-os", "ooda-linux", "ooda-flasher"]; }
     if grp == "@desktop" || grp == "desktop" {
