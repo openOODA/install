@@ -83,6 +83,8 @@ pub fn pub_pack_tgz(fs_r: &FsReadCap, sys: &ProcessCap, home: String, dir: Strin
     if !path_exists(fs_r, ar_bin) { return Err("missing " + ar_bin); }
     let rels: List[String] = ps_walk_rels(fs_r, dir, "", skip_b);
     if list_len(rels) == 0 { return Err("no files to archive in " + dir); }
+    let abs_out: String = if str_starts_with(out_tgz, "/") { out_tgz }
+        else { match sys_exec(sys, "realpath", "-m", out_tgz) { Ok(p) => str_trim(p), Err(_) => out_tgz } };
     let mut av: List[String] = list_new();
     av = list_push(av, "-C");
     av = list_push(av, dir);
@@ -92,7 +94,7 @@ pub fn pub_pack_tgz(fs_r: &FsReadCap, sys: &ProcessCap, home: String, dir: Strin
     av = list_push(av, "--timestamp");
     av = list_push(av, "0");
     av = list_push(av, "-f");
-    av = list_push(av, out_tgz);
+    av = list_push(av, abs_out);
     let mut i: Int = 0;
     while i < list_len(rels) {
         av = list_push(av, list_get(rels, i));

@@ -12,10 +12,10 @@
 [packages]
 # @core — openOODA-core (16)
 ooda = "v2.24.1"
-ooda-bridge = "v0.13.0"
+ooda-bridge = "v0.13.1"
 ooda-compiler = "v0.49.1"
 ooda-database = "v0.10.2"
-ooda-engine = "v0.21.0"
+ooda-engine = "v0.21.1"
 ooda-facts = "v0.6.0"
 ooda-forge = "v0.4.1"
 ooda-language = "v0.8.4"
