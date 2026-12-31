@@ -3,21 +3,21 @@
 // Logline: Locates built binaries across org trees, copies release payloads cleanly, and packs bundles.
 // Setup: Uses FsReadCap/FsWriteCap for bit-exact copies and ProcessCap + ooda-archive/ooda-flasher for images.
 // Beats:
-//   1. Search openOODA-core, openOODA-system, openOODA-apps, and openOODA-games cleanly.
+//   1. Search openOODA-private cleanly.
 //   2. Copy <pkg>-linux-x86_64 plus all 15 libooda-runtime*.a archives cleanly in pure .oo.
 //   3. Pack deterministic .tar.gz and .iso bundles using first-party openOODA tools.
 
 import "core/publish/pub_targets.oo";
 
 fn ps_find_repo(fs_r: &FsReadCap, root: String, pkg: String) -> String {
-    let orgs: List[String] = ["openOODA-core", "openOODA-system", "openOODA-apps", "openOODA-games"];
+    let orgs: List[String] = ["openOODA-private"];
     let mut i: Int = 0;
     while i < list_len(orgs) {
         let d: String = root + "/" + list_get(orgs, i) + "/" + pkg;
         if ooda_fs_is_dir(fs_r, d) { return d; }
         i = i + 1;
     }
-    let nested: String = root + "/openOODA-apps/ooda-ocode/apps/" + pkg;
+    let nested: String = root + "/openOODA-private/ooda-ocode/apps/" + pkg;
     if ooda_fs_is_dir(fs_r, nested) { return nested; }
     return "";
 }
@@ -226,7 +226,7 @@ pub fn pub_stage_images(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, r
             println("  staged openooda-codex-linux-x86_64.tar.gz");
         }
     }
-    let cap_a: String = root + "/openOODA-core/ooda-runtime/core/sec/cap/cap_table.oot";
+    let cap_a: String = root + "/openOODA-private/ooda-runtime/core/sec/cap/cap_table.oot";
     let cap_b: String = home + "/cards/cap_table.oot";
     let cap_src: String = if path_exists(fs_r, cap_a) { cap_a } else if path_exists(fs_r, cap_b) { cap_b } else { "" };
     if cap_src != "" {

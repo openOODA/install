@@ -56,6 +56,9 @@ fn ph_meta(fr: &FsReadCap, env: &EnvCap, args: List[String]) -> Int {
     if list_len(args) == 1 && list_get(args, 0) == "--help" {
         println("Usage: publish-hub.sh [PACKAGE|@GROUP ...]");
         println("With no operands, publish @all. Set OO_DRY_RUN=1 to stage without uploading.");
+        println("Env: OO_HUB_TARGET=github|forgejo|both (default github).");
+        println("     forgejo/both require OO_FORGEJO_BASE_URL (https) and FORGEJO_TOKEN;");
+        println("     optional OO_FORGEJO_REPO overrides owner/repo (default openOODA/install).");
         return 0;
     }
     if list_len(args) == 1 && list_get(args, 0) == "--version" {
@@ -80,27 +83,53 @@ fn ph_meta(fr: &FsReadCap, env: &EnvCap, args: List[String]) -> Int {
     return -1;
 }
 
-fn ph_finish_release(fs_r: &FsReadCap, sys: &ProcessCap, stage: String, repo: String,
-    tag: String, dry: Bool) -> Int {
+fn ph_finish_release(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
+    stage: String, repo: String, tag: String, dry: Bool) -> Int {
+    let tgt_r: Result[String, String] = pf_hub_target(env);
+    if tgt_r.is_err() {
+        println("  ✗ " + tgt_r.err);
+        ph_cleanup(sys, stage);
+        return 1;
+    }
+    let tgt: String = tgt_r.val;
     if dry {
-        println("  [dry-run] would ensure single release, prune legacy assets, and upload signed payloads");
+        let need: String = if tgt == "github" { "" } else {
+            " (forgejo requires OO_FORGEJO_BASE_URL + FORGEJO_TOKEN)"
+        };
+        println("  [dry-run] hub target=" + tgt + need +
+            "; would ensure single release, prune legacy assets, and upload signed payloads");
         ph_cleanup(sys, stage);
         return 0;
     }
-    let er: Result[Int, String] = pub_ensure_single_release(sys, repo, tag);
-    if er.is_err() {
-        ph_cleanup(sys, stage);
-        return 1;
+    let mut rc: Int = 0;
+    if tgt == "github" || tgt == "both" {
+        let er: Result[Int, String] = pub_ensure_single_release(sys, repo, tag);
+        if er.is_err() {
+            println("  ✗ github: " + (match er { Ok(_) => "", Err(e) => e }));
+            rc = 1;
+        } else {
+            let _prn: Result[Int, String] = pub_prune_assets(sys, repo, tag);
+            let ur: Result[Int, String] = pub_upload_all(fs_r, sys, stage, repo, tag);
+            if ur.is_err() {
+                println("  ✗ github: " + (match ur { Ok(_) => "", Err(e) => e }));
+                rc = 1;
+            } else {
+                println("  ✓ github hub publish complete");
+            }
+        }
     }
-    let _prn: Result[Int, String] = pub_prune_assets(sys, repo, tag);
-    let ur: Result[Int, String] = pub_upload_all(fs_r, sys, stage, repo, tag);
+    if rc == 0 && (tgt == "forgejo" || tgt == "both") {
+        let fr: Result[Int, String] = pf_forgejo_publish(fs_r, fs_w, sys, env, stage, tag);
+        if fr.is_err() {
+            println("  ✗ forgejo: " + (match fr { Ok(_) => "", Err(e) => e }));
+            rc = 1;
+        } else {
+            println("  ✓ forgejo hub publish complete (" + fr.val.to_string() + " assets)");
+        }
+    }
     ph_cleanup(sys, stage);
-    if ur.is_err() {
-        println("  ✗ " + (match ur { Ok(_) => "", Err(e) => e }));
-        return 1;
-    }
-    println("  ✓ hub publish complete");
-    return 0;
+    if rc == 0 { println("  ✓ hub publish complete"); }
+    return rc;
 }
 
 pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
@@ -122,6 +151,10 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
     let root: String = ph_env_or(env, "OO_PROJECTS_ROOT", poly);
     let home: String = ph_env_or(env, "OPENOODA_HOME", hm + "/.openooda");
     let tag: String = ph_env_or(env, "OO_HUB_RELEASE", "hub");
+    if !pf_clean_token(tag) {
+        println("  ✗ OO_HUB_RELEASE tag has invalid characters");
+        return Ok(1);
+    }
     let dry: Bool = ph_env_or(env, "OO_DRY_RUN", "0") == "1";
     let repo: String = "openOODA/install";
     let catalog: String = root + "/openOODA/catalog";
@@ -156,5 +189,5 @@ pub fn main(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
         return Ok(1);
     }
     println("  ✓ staged " + stg_r.val.to_string() + " package(s), sums entries=" + sm_r.val.to_string());
-    return Ok(ph_finish_release(fs_r, sys, stage, repo, tag, dry));
+    return Ok(ph_finish_release(fs_r, fs_w, sys, env, stage, repo, tag, dry));
 }

@@ -51,6 +51,7 @@ pub struct BundleSpec {
     asset: String,
     dest_dir: String,
     sums: String,
+    hub_base: String,
     is_win: Bool,
     dry_run: Bool,
 }
@@ -61,10 +62,11 @@ pub fn ins_install_bundle(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap,
         println("  [dry-run] bundle " + spec.asset + " -> " + spec.dest_dir);
         return Ok("dry-run");
     }
+    if spec.hub_base == "" { return Err("empty hub base url"); }
     let exp_r: Result[String, String] = ins_sums_lookup(spec.sums, spec.asset);
     if exp_r.is_err() { return Err(exp_r.err); }
     let tmp: String = spec.prefix + "/bin/" + spec.asset + ".tmp";
-    let url: String = "https://github.com/openOODA/install/releases/download/hub/" + spec.asset;
+    let url: String = spec.hub_base + spec.asset;
     let curl_bin: String = ins_curl_bin(spec.is_win);
     let dl: Result[Int, String] = sys_exec_wait(sys, curl_bin,
         ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2",

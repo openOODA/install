@@ -8,11 +8,15 @@
 //   3. core/publish/pub_stage.oo locates built binaries/archives and stages release bundles.
 //   4. core/publish/pub_sums.oo computes signed sorted SHA256SUMS and merges live hub manifests.
 //   5. core/publish/pub_release.oo ensures single hub release, prunes stale assets, and uploads.
+//   6. core/publish/pub_forgejo.oo + pub_forgejo_up.oo upload the same staged pool to a generic
+//      Forgejo hub (OO_HUB_TARGET=forgejo|both) with fail-closed env config.
 
 import "core/publish/pub_groups.oo";
 import "core/publish/pub_targets.oo";
 import "core/publish/pub_stage.oo";
 import "core/publish/pub_sums.oo";
 import "core/publish/pub_release.oo";
+import "core/publish/pub_forgejo.oo";
+import "core/publish/pub_forgejo_up.oo";
 
 // Stay import-only; publish_hub.oo carries the CLI entrypoint.

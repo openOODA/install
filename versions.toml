@@ -3,14 +3,14 @@
 # All 70 canonical packages publish to the single release hub at
 # https://github.com/openOODA/install (releases/latest and tag hub, verified
 # against the master SHA256SUMS manifest). Entries below record the shipped
-# release tag per package across @core (openOODA-core), @system (openOODA-system),
-# @apps (openOODA-apps), and @games (openOODA-games), and supply fallback tags for
-# per-repo openOODA-core downloads when an asset is absent from the hub.
+# release tag per package across @core, @system, @apps, and @games in the
+# openOODA-private repo, and supply fallback tags for per-repo openOODA-private
+# downloads when an asset is absent from the hub.
 # ooda-standard unpacks ooda-standard-linux-x86_64.tar.gz from
 # openOODA/install@hub into $OPENOODA_HOME/ooda-standard.
 
 [packages]
-# @core — openOODA-core (16)
+# @core — openOODA-private (16)
 ooda = "v2.24.1"
 ooda-bridge = "v0.13.1"
 ooda-compiler = "v0.56.0"
@@ -28,7 +28,7 @@ ooda-standard = "v2.57.0"
 ooda-verify = "v1.10.2"
 ooda-version = "v0.3.4"
 
-# @system — openOODA-system (29)
+# @system — openOODA-private (29)
 ooda-archive = "v0.3.12"
 ooda-authority = "v0.9.3"
 ooda-boot = "v0.18.4"
@@ -59,7 +59,7 @@ ooda-theme = "v1.6.0"
 ooda-vault = "v0.8.3"
 ooda-web = "v0.8.6"
 
-# @apps — openOODA-apps (19)
+# @apps — openOODA-private (19)
 ooda-calculator = "v0.4.3"
 ooda-calendar = "v0.1.6"
 ooda-camera = "v0.7.1"
@@ -80,7 +80,7 @@ ooda-software = "v0.17.1"
 ooda-studio = "v0.7.3"
 ooda-terminal = "v2.4.4"
 
-# @games — openOODA-games (6)
+# @games — openOODA-private (6)
 ooda-capella = "v0.1.5"
 ooda-corsair = "v0.1.0"
 ooda-island = "v0.2.6"

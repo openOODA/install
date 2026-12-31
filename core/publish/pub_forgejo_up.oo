@@ -1,0 +1,184 @@
+// # Forgejo Hub Release Driver (upload half)
+//
+// Logline: Ensures one active Forgejo release, prunes retired assets, uploads staged payloads.
+// Setup: Uses pf_http/pf_forgejo_cfg from core/publish/pub_forgejo.oo; auth via 0600 header file only.
+// Beats:
+//   1. pf_ensure_release keeps the single hub tag live and deletes superseded release tags.
+//   2. pf_prune_assets removes retired/non-canonical assets from the live release pool.
+//   3. pf_upload_all uploads staged files deterministically (SHA256SUMS last) with 3x retry;
+//      pf_forgejo_publish is the env-driven entrypoint called by publish_hub.oo.
+
+import "core/publish/pub_fs.oo";
+import "core/publish/pub_sums.oo";
+import "core/publish/pub_release.oo";
+import "core/publish/pub_forgejo.oo";
+
+fn pf_ensure_release(sys: &ProcessCap, fs_r: &FsReadCap, fs_w: &FsWriteCap, cfg: &ForgejoCfg,
+    auth: String, stage: String, tag: String) -> Result[Int, String] {
+    let api: String = cfg.base + "/api/v1";
+    let out: String = stage + "/.fj-rel.json";
+    let cr: Result[String, String] = pf_http(sys, auth, "GET",
+        api + "/repos/" + cfg.repo + "/releases?limit=100", out, "", "");
+    if cr.is_err() { return Err(cr.err); }
+    if !str_starts_with(cr.val, "2") { return Err("cannot list hub releases (http " + cr.val + ")"); }
+    let br: Result[String, String] = pfs_read_text(fs_r, out);
+    if br.is_err() { return Err("cannot read hub release list"); }
+    let els: List[String] = pf_split_toplvl(br.val);
+    let mut rel_id: Int = 0;
+    let mut i: Int = 0;
+    while i < list_len(els) {
+        let el: String = list_get(els, i);
+        let tid: Int = pf_first_id(el);
+        let tn: String = pf_first_str(el, "tag_name");
+        if tn == tag && tid > 0 { rel_id = tid; }
+        i = i + 1;
+    }
+    i = 0;
+    while i < list_len(els) {
+        let el: String = list_get(els, i);
+        let tid: Int = pf_first_id(el);
+        let tn: String = pf_first_str(el, "tag_name");
+        i = i + 1;
+        if tid > 0 && tn != "" && tn != tag {
+            let dr: Result[String, String] = pf_http(sys, auth, "DELETE",
+                api + "/repos/" + cfg.repo + "/releases/" + tid.to_string(), out, "", "");
+            if dr.is_ok() && dr.val == "204" { println("  deleted older release " + tn); }
+        }
+    }
+    if rel_id > 0 { return Ok(rel_id); }
+    let body_p: String = stage + "/.fj-create.json";
+    let body: String = "{\"tag_name\":\"" + tag + "\",\"name\":\"openOODA binary hub\"," +
+        "\"body\":\"Single binary pool - SHA256SUMS is the master checksum.\"}";
+    if write_file(fs_w, body_p, body).is_err() { return Err("cannot write release payload"); }
+    let nr: Result[String, String] = pf_http(sys, auth, "POST",
+        api + "/repos/" + cfg.repo + "/releases", out, body_p, "application/json");
+    if nr.is_err() { return Err(nr.err); }
+    if !str_starts_with(nr.val, "2") { return Err("cannot create release " + tag + " (http " + nr.val + ")"); }
+    let cr2: Result[String, String] = pfs_read_text(fs_r, out);
+    if cr2.is_err() { return Err("cannot read created release"); }
+    rel_id = pf_first_id(cr2.val);
+    if rel_id <= 0 { return Err("cannot parse created release id"); }
+    println("  created release " + tag);
+    return Ok(rel_id);
+}
+
+fn pf_prune_assets(sys: &ProcessCap, fs_r: &FsReadCap, cfg: &ForgejoCfg,
+    auth: String, stage: String, rel_id: Int) -> Result[Int, String] {
+    let api: String = cfg.base + "/api/v1";
+    let out: String = stage + "/.fj-assets.json";
+    let ar: Result[String, String] = pf_http(sys, auth, "GET",
+        api + "/repos/" + cfg.repo + "/releases/" + rel_id.to_string() + "/assets?limit=100",
+        out, "", "");
+    if ar.is_err() { return Ok(0); }
+    if !str_starts_with(ar.val, "2") { return Ok(0); }
+    let br: Result[String, String] = pfs_read_text(fs_r, out);
+    if br.is_err() { return Ok(0); }
+    let els: List[String] = pf_split_toplvl(br.val);
+    let mut pruned: Int = 0;
+    let mut i: Int = 0;
+    while i < list_len(els) {
+        let el: String = list_get(els, i);
+        let aid: Int = pf_first_id(el);
+        let nm: String = pf_first_str(el, "name");
+        i = i + 1;
+        if aid <= 0 || nm == "" { continue; }
+        if pub_is_retired_asset(nm) || !pub_is_canonical_asset(nm) ||
+            (str_ends_with(nm, ".minisig") && nm != "SHA256SUMS.minisig") {
+            println("  deleting legacy/retired asset " + nm);
+            let dr: Result[String, String] = pf_http(sys, auth, "DELETE",
+                api + "/repos/" + cfg.repo + "/releases/" + rel_id.to_string() +
+                "/assets/" + aid.to_string(), out, "", "");
+            if dr.is_ok() && dr.val == "204" { pruned = pruned + 1; }
+        }
+    }
+    return Ok(pruned);
+}
+
+fn pf_upload_one(sys: &ProcessCap, cfg: &ForgejoCfg, auth: String,
+    stage: String, rel_id: Int, nm: String) -> Result[Void, String] {
+    if !pf_clean_token(nm) { return Err("refusing unsafe asset name: " + nm); }
+    let url: String = cfg.base + "/api/v1/repos/" + cfg.repo + "/releases/" +
+        rel_id.to_string() + "/assets?name=" + nm;
+    let out: String = stage + "/.fj-up.json";
+    let mut attempt: Int = 0;
+    while attempt < 3 {
+        let ur: Result[String, String] = pf_http(sys, auth, "POST", url, out,
+            stage + "/" + nm, "application/octet-stream");
+        if ur.is_ok() && (ur.val == "200" || ur.val == "201") { return Ok(()); }
+        attempt = attempt + 1;
+        if attempt < 3 {
+            println("  retry " + attempt.to_string() + "/3 for " + nm);
+            let _sl: Result[Int, String] = sys_exec_wait(sys, "sleep", ["3"]);
+        }
+    }
+    return Err("upload failed: " + nm);
+}
+
+fn pf_upload_all(fs_r: &FsReadCap, sys: &ProcessCap, cfg: &ForgejoCfg,
+    auth: String, stage: String, rel_id: Int) -> Result[Int, String] {
+    let raw: List[String] = ooda_fs_read_dir(fs_r, stage);
+    let mut files: List[String] = list_new();
+    let mut i: Int = 0;
+    while i < list_len(raw) {
+        let nm: String = list_get(raw, i);
+        let fp: String = stage + "/" + nm;
+        if nm != "." && !str_starts_with(nm, ".") && !ooda_fs_is_dir(fs_r, fp) {
+            files = list_push(files, nm);
+        }
+        i = i + 1;
+    }
+    files = pub_sort_strs(files);
+    let mut regular: List[String] = list_new();
+    let mut last: List[String] = list_new();
+    i = 0;
+    while i < list_len(files) {
+        let nm: String = list_get(files, i);
+        if str_starts_with(nm, "SHA256SUMS") || str_starts_with(nm, "release-cbom") {
+            last = list_push(last, nm);
+        } else {
+            regular = list_push(regular, nm);
+        }
+        i = i + 1;
+    }
+    let mut total: Int = 0;
+    i = 0;
+    while i < list_len(regular) {
+        let nm: String = list_get(regular, i);
+        println("  upload " + nm);
+        let ur: Result[Void, String] = pf_upload_one(sys, cfg, auth, stage, rel_id, nm);
+        if ur.is_err() { return Err(ur.err); }
+        total = total + 1;
+        i = i + 1;
+    }
+    i = 0;
+    while i < list_len(last) {
+        let nm: String = list_get(last, i);
+        println("  upload " + nm);
+        let ur: Result[Void, String] = pf_upload_one(sys, cfg, auth, stage, rel_id, nm);
+        if ur.is_err() { return Err(ur.err); }
+        total = total + 1;
+        i = i + 1;
+    }
+    return Ok(total);
+}
+
+pub fn pf_forgejo_publish(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
+    stage: String, tag: String) -> Result[Int, String] {
+    let cfg_r: Result[ForgejoCfg, String] = pf_forgejo_cfg(env);
+    if cfg_r.is_err() { return Err(cfg_r.err); }
+    let cfg: ForgejoCfg = cfg_r.val;
+    let auth_r: Result[String, String] = pf_write_auth(fs_w, stage, cfg.token);
+    if auth_r.is_err() { return Err(auth_r.err); }
+    let auth: String = auth_r.val;
+    let er: Result[Int, String] = pf_ensure_release(sys, fs_r, fs_w, cfg, auth, stage, tag);
+    if er.is_err() {
+        let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, auth);
+        return Err(er.err);
+    }
+    let rel_id: Int = er.val;
+    let _prn: Result[Int, String] = pf_prune_assets(sys, fs_r, cfg, auth, stage, rel_id);
+    let ur: Result[Int, String] = pf_upload_all(fs_r, sys, cfg, auth, stage, rel_id);
+    let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, auth);
+    if ur.is_err() { return Err(ur.err); }
+    return Ok(ur.val);
+}

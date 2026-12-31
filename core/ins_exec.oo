@@ -15,6 +15,33 @@ import "core/ins_path.oo";
 import "core/ins_fs.oo";
 import "core/sign/minisign.oo";
 
+pub fn ins_hub_base_url(env: &EnvCap) -> Result[String, String] {
+    let def: String = "https://github.com/openOODA/install/releases/download/hub/";
+    let r: Result[String, String] = env_get(env, "OODA_HUB_BASE_URL");
+    if r.is_err() { return Ok(def); }
+    let v: String = str_trim(r.val);
+    if v == "" { return Ok(def); }
+    if !str_starts_with(v, "https://") {
+        return Err("OODA_HUB_BASE_URL must use https:// (refusing insecure override)");
+    }
+    let n: Int = bytes_len(v);
+    let mut i: Int = 0;
+    while i < n {
+        let b: Int = byte_at(v, i);
+        if b < 33 || b == 127 || b == 34 || b == 39 || b == 64 || b == 92 {
+            return Err("OODA_HUB_BASE_URL contains invalid characters");
+        }
+        i = i + 1;
+    }
+    if str_ends_with(v, "/") { return Ok(v); }
+    return Ok(v + "/");
+}
+
+pub struct FetchGate {
+    sums: String,
+    hub_base: String,
+}
+
 pub fn ins_asset_name(pkg: String) -> String {
     return ins_asset_name_for(pkg, "linux");
 }
@@ -47,9 +74,9 @@ pub fn ins_cache_card(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, bin
 }
 
 fn ie_verify_sums_sig(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir: String,
-    sums: String, is_win: Bool, req_sig: Bool) -> Result[Void, String] {
+    sums: String, is_win: Bool, req_sig: Bool, hub_base: String) -> Result[Void, String] {
     let curl_bin: String = ins_curl_bin(is_win);
-    let base: String = "https://github.com/openOODA/install/releases/download/hub/";
+    let base: String = hub_base;
     let sig_dst: String = tmp_dir + "/SHA256SUMS.sig.tmp";
     let url_ms: String = base + "SHA256SUMS.minisig";
     let url_sg: String = base + "SHA256SUMS.sig";
@@ -76,8 +103,8 @@ fn ie_verify_sums_sig(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp
 }
 
 fn ie_fetch_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir: String,
-    is_win: Bool, req_sig: Bool) -> Result[String, String] {
-    let url: String = "https://github.com/openOODA/install/releases/download/hub/SHA256SUMS";
+    is_win: Bool, req_sig: Bool, hub_base: String) -> Result[String, String] {
+    let url: String = hub_base + "SHA256SUMS";
     let dst: String = tmp_dir + "/SHA256SUMS.tmp";
     let curl_bin: String = ins_curl_bin(is_win);
     let cr: Result[Int, String] = sys_exec_wait(sys, curl_bin,
@@ -91,7 +118,7 @@ fn ie_fetch_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, tmp_dir:
     let _rm: Result[Void, String] = ooda_fs_remove_file(fs_w, dst);
     if rd.is_err() || rd.val == "" { return Err("empty master SHA256SUMS"); }
     let vr: Result[Void, String] = ie_verify_sums_sig(fs_r, fs_w, sys, tmp_dir,
-        rd.val, is_win, req_sig);
+        rd.val, is_win, req_sig, hub_base);
     if vr.is_err() { return Err(vr.err); }
     return Ok(rd.val);
 }
@@ -120,7 +147,7 @@ fn ie_install_write(fs_r: &FsReadCap, fs_w: &FsWriteCap, tmp: String,
 }
 
 pub fn ins_install_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, prefix: String,
-    pkg: String, tgt: String, sums: String, dry_run: Bool) -> Result[String, String] {
+    pkg: String, tgt: String, gate: FetchGate, dry_run: Bool) -> Result[String, String] {
     if !ins_clean_name(pkg) { return Err("invalid package name: " + pkg); }
     let is_win: Bool = tgt == "windows";
     let asset: String = ins_asset_name_for(pkg, tgt);
@@ -130,10 +157,10 @@ pub fn ins_install_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, pr
         println("  [dry-run] " + pkg + " (" + asset + ") -> " + dest);
         return Ok("dry-run");
     }
-    let exp_r: Result[String, String] = ins_sums_lookup(sums, asset);
+    let exp_r: Result[String, String] = ins_sums_lookup(gate.sums, asset);
     if exp_r.is_err() { return Err(exp_r.err); }
     let tmp: String = dest + ".tmp";
-    let url: String = "https://github.com/openOODA/install/releases/download/hub/" + asset;
+    let url: String = gate.hub_base + asset;
     let curl_bin: String = ins_curl_bin(is_win);
     let dl: Result[Int, String] = sys_exec_wait(sys, curl_bin,
         ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2",
@@ -166,6 +193,9 @@ pub fn ins_run(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvC
     if pr.is_err() { return Err(pr.err); }
     let prefix: String = pr.val;
     let pkgs: List[String] = ins_resolve_pkgs_for(opts, tgt);
+    let hb: Result[String, String] = ins_hub_base_url(env);
+    if hb.is_err() { return Err(hb.err); }
+    let hub_base: String = hb.val;
     let mode: String = if opts.dry_run { "dry-run" } else { "install" };
     println("openOODA installer (" + mode + ") target=" + tgt + " prefix=" + prefix +
         " packages=" + list_len(pkgs).to_string());
@@ -179,26 +209,28 @@ pub fn ins_run(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvC
         let mk2: Result[Void, String] = ins_mkdir_p(fs_r, fs_w, prefix + "/cards");
         if mk2.is_err() { return Err(mk2.err); }
         let sr: Result[String, String] = ie_fetch_sums(fs_r, fs_w, sys,
-            prefix + "/bin", is_win, opts.require_minisig);
+            prefix + "/bin", is_win, opts.require_minisig, hub_base);
         if sr.is_err() { return Err(sr.err); }
         sums = sr.val;
     }
     let mut i: Int = 0;
     while i < list_len(pkgs) {
         let ir: Result[String, String] = ins_install_pkg(fs_r, fs_w, sys, prefix,
-            list_get(pkgs, i), tgt, sums, opts.dry_run);
+            list_get(pkgs, i), tgt, FetchGate { sums: sums, hub_base: hub_base }, opts.dry_run);
         if ir.is_err() { return Err(ir.err); }
         i = i + 1;
     }
     let b1: BundleSpec = BundleSpec {
         prefix: prefix, asset: "ooda-standard-linux-x86_64.tar.gz",
-        dest_dir: prefix + "/ooda-standard", sums: sums, is_win: is_win, dry_run: opts.dry_run
+        dest_dir: prefix + "/ooda-standard", sums: sums, hub_base: hub_base,
+        is_win: is_win, dry_run: opts.dry_run
     };
     let br1: Result[String, String] = ins_install_bundle(fs_r, fs_w, sys, b1);
     if br1.is_err() { return Err(br1.err); }
     let b2: BundleSpec = BundleSpec {
         prefix: prefix, asset: "openooda-codex-linux-x86_64.tar.gz",
-        dest_dir: prefix, sums: sums, is_win: is_win, dry_run: opts.dry_run
+        dest_dir: prefix, sums: sums, hub_base: hub_base,
+        is_win: is_win, dry_run: opts.dry_run
     };
     let br2: Result[String, String] = ins_install_bundle(fs_r, fs_w, sys, b2);
     if br2.is_err() { return Err(br2.err); }

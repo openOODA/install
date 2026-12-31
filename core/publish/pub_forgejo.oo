@@ -1,0 +1,153 @@
+// # Generic Forgejo Hub Upload (env-driven, fail-closed)
+//
+// Logline: Uploads staged hub payloads to any Forgejo/Gitea-compatible instance via curl + REST API.
+// Setup: OO_HUB_TARGET=github|forgejo|both selects targets; forgejo requires OO_FORGEJO_BASE_URL
+//        (https) and FORGEJO_TOKEN. The token only ever travels via a 0600 header file (curl -H @file).
+// Beats:
+//   1. pf_hub_target validates OO_HUB_TARGET (default github) and pf_forgejo_cfg fails closed
+//      when OO_FORGEJO_BASE_URL / FORGEJO_TOKEN are missing or malformed; secrets are never printed.
+//   2. pf_http is the curl wrapper (auth via 0600 header file); pf_split_toplvl/pf_first_* parse
+//      Gitea-style JSON responses without echoing bodies.
+//   3. The release/upload driver lives in core/publish/pub_forgejo_up.oo (256-line page rule).
+
+import "ooda-standard/core/primitives/str_extra.oo";
+
+pub struct ForgejoCfg {
+    base: String,
+    repo: String,
+    token: String,
+}
+
+fn pf_env_or(env: &EnvCap, key: String, fallback: String) -> String {
+    let r: Result[String, String] = env_get(env, key);
+    if r.is_ok() && r.val != "" { return r.val; }
+    return fallback;
+}
+
+pub fn pf_hub_target(env: &EnvCap) -> Result[String, String] {
+    let t: String = pf_env_or(env, "OO_HUB_TARGET", "github");
+    if t == "github" || t == "forgejo" || t == "both" { return Ok(t); }
+    return Err("OO_HUB_TARGET must be github|forgejo|both (got '" + t + "')");
+}
+
+pub fn pf_clean_token(s: String) -> Bool {
+    let n: Int = bytes_len(s);
+    if n == 0 { return false; }
+    let mut i: Int = 0;
+    while i < n {
+        let b: Int = byte_at(s, i);
+        let ok: Bool = (b >= 48 && b <= 57) || (b >= 65 && b <= 90) ||
+            (b >= 97 && b <= 122) || b == 45 || b == 46 || b == 95;
+        if !ok { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+fn pf_clean_repo(s: String) -> Bool {
+    let parts: List[String] = str_split(s, "/");
+    if list_len(parts) != 2 { return false; }
+    return pf_clean_token(list_get(parts, 0)) && pf_clean_token(list_get(parts, 1));
+}
+
+fn pf_clean_url(s: String) -> Bool {
+    let n: Int = bytes_len(s);
+    let mut i: Int = 0;
+    while i < n {
+        let b: Int = byte_at(s, i);
+        if b < 33 || b == 127 || b == 34 || b == 39 || b == 64 || b == 92 { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+pub fn pf_forgejo_cfg(env: &EnvCap) -> Result[ForgejoCfg, String] {
+    let b: String = str_trim(pf_env_or(env, "OO_FORGEJO_BASE_URL", ""));
+    if b == "" {
+        return Err("OO_FORGEJO_BASE_URL is required when OO_HUB_TARGET includes forgejo");
+    }
+    if !str_starts_with(b, "https://") { return Err("OO_FORGEJO_BASE_URL must use https://"); }
+    if !pf_clean_url(b) { return Err("OO_FORGEJO_BASE_URL contains invalid characters"); }
+    let mut base: String = b;
+    while str_ends_with(base, "/") { base = str_slice(base, 0, bytes_len(base) - 1); }
+    let tok: String = pf_env_or(env, "FORGEJO_TOKEN", "");
+    if str_trim(tok) == "" {
+        return Err("FORGEJO_TOKEN is required when OO_HUB_TARGET includes forgejo");
+    }
+    let repo: String = pf_env_or(env, "OO_FORGEJO_REPO", "openOODA/install");
+    if !pf_clean_repo(repo) { return Err("OO_FORGEJO_REPO must be clean owner/repo"); }
+    return Ok(ForgejoCfg { base: base, repo: repo, token: tok });
+}
+
+pub fn pf_write_auth(fs_w: &FsWriteCap, dir: String, token: String) -> Result[String, String] {
+    let p: String = dir + "/.forgejo-auth";
+    let wr: Result[Void, String] = write_file(fs_w, p, "Authorization: token " + token + "\n");
+    if wr.is_err() { return Err("cannot write hub auth header file"); }
+    let _ch: Result[Void, String] = ooda_fs_chmod(fs_w, p, 384);
+    return Ok(p);
+}
+
+pub fn pf_http(sys: &ProcessCap, auth: String, method: String, url: String,
+    out: String, data: String, ctype: String) -> Result[String, String] {
+    let mut av: List[String] = ["-sS", "--proto", "=https", "--proto-redir", "=https",
+        "--tlsv1.2", "--max-time", "60", "-X", method, "-H", "@" + auth,
+        "-o", out, "-w", "%{http_code}", url];
+    if data != "" {
+        av = list_push(av, "-H");
+        av = list_push(av, "Content-Type: " + ctype);
+        av = list_push(av, "--data-binary");
+        av = list_push(av, "@" + data);
+    }
+    let r: Result[String, String] = sys_exec(sys, "curl", av);
+    if r.is_err() { return Err("hub request failed: " + method + " " + url); }
+    return Ok(str_trim(r.val));
+}
+
+pub fn pf_split_toplvl(json: String) -> List[String] {
+    let mut out: List[String] = list_new();
+    let mut depth: Int = 0;
+    let mut start: Int = -1;
+    let n: Int = bytes_len(json);
+    let mut i: Int = 0;
+    while i < n {
+        let c: String = char_at(json, i);
+        if c == "{" {
+            if depth == 0 { start = i; }
+            depth = depth + 1;
+        } else if c == "}" {
+            depth = depth - 1;
+            if depth == 0 && start >= 0 {
+                out = list_push(out, str_slice(json, start, i + 1));
+                start = -1;
+            }
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn pf_first_str(el: String, key: String) -> String {
+    let pat: String = "\"" + key + "\":\"";
+    let p: Int = str_index_of(el, pat);
+    if p < 0 { return ""; }
+    let s0: Int = p + bytes_len(pat);
+    let rest: String = str_slice(el, s0, bytes_len(el));
+    let e: Int = str_index_of(rest, "\"");
+    if e < 0 { return ""; }
+    return str_slice(rest, 0, e);
+}
+
+pub fn pf_first_id(el: String) -> Int {
+    let p: Int = str_index_of(el, "\"id\":");
+    if p < 0 { return 0; }
+    let s0: Int = p + 5;
+    let mut j: Int = s0;
+    while j < bytes_len(el) {
+        let b: Int = byte_at(el, j);
+        if b < 48 || b > 57 { break; }
+        j = j + 1;
+    }
+    if j == s0 { return 0; }
+    return parse_int_digits(str_slice(el, s0, j));
+}
+

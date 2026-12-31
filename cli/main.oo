@@ -56,6 +56,7 @@ fn ci_print_help() -> Void {
     println("  --require-minisig   require hub SHA256SUMS minisign signature");
     println("  --selftest-sha      prove SHA-256 gate refuses malformed/forged digests");
     println("  --selftest-sig      prove minisign gate refuses forged/wrong-key blobs");
+    println("  Env: OODA_HUB_BASE_URL overrides the hub base URL (https only; default GitHub hub)");
 }
 
 fn ci_version(fs_r: &FsReadCap, env: &EnvCap) -> String {
