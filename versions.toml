@@ -1,6 +1,6 @@
-# Canonical 69-package shipped version ledger for the openOODA ecosystem.
+# Canonical 70-package shipped version ledger for the openOODA ecosystem.
 #
-# All 69 canonical packages publish to the single release hub at
+# All 70 canonical packages publish to the single release hub at
 # https://github.com/openOODA/install (releases/latest and tag hub, verified
 # against the master SHA256SUMS manifest). Entries below record the shipped
 # release tag per package across @core (openOODA-core), @system (openOODA-system),
@@ -13,7 +13,7 @@
 # @core — openOODA-core (16)
 ooda = "v2.24.1"
 ooda-bridge = "v0.13.1"
-ooda-compiler = "v0.49.4"
+ooda-compiler = "v0.50.0"
 ooda-database = "v0.10.2"
 ooda-engine = "v0.21.2"
 ooda-facts = "v0.6.1"
@@ -21,10 +21,10 @@ ooda-forge = "v0.4.1"
 ooda-language = "v0.8.4"
 ooda-loop = "v1.2.0"
 ooda-package = "v2.38.2"
-ooda-runtime = "v6.14.0"
+ooda-runtime = "v6.15.0"
 ooda-sign = "v0.8.1"
 ooda-simulation = "v0.3.8"
-ooda-standard = "v2.52.0"
+ooda-standard = "v2.53.0"
 ooda-verify = "v1.10.2"
 ooda-version = "v0.3.4"
 
@@ -34,7 +34,7 @@ ooda-authority = "v0.9.3"
 ooda-boot = "v0.18.4"
 ooda-bus = "v0.22.1"
 ooda-compositor = "v1.17.1"
-ooda-connect = "v0.15.2"
+ooda-connect = "v0.15.3"
 ooda-realms = "v0.19.1"
 ooda-dashboard = "v1.2.3"
 ooda-tools = "v0.5.7"
@@ -59,7 +59,7 @@ ooda-theme = "v1.6.0"
 ooda-vault = "v0.8.3"
 ooda-web = "v0.8.6"
 
-# @apps — openOODA-apps (18)
+# @apps — openOODA-apps (19)
 ooda-calculator = "v0.4.3"
 ooda-calendar = "v0.1.6"
 ooda-camera = "v0.7.1"
@@ -70,7 +70,8 @@ ooda-flathub = "v0.2.0"
 ooda-flasher = "v0.6.2"
 ooda-frame = "v0.11.1"
 ooda-notepad = "v0.6.10"
-ooda-ocode = "v0.12.9"
+ooda-code = "v0.13.0"
+ooda-ocode = "v0.13.0"
 ooda-passwords = "v0.5.7"
 ooda-photos = "v0.8.1"
 ooda-remote = "v0.5.7"
