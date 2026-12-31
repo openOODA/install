@@ -69,7 +69,8 @@ pub fn pub_prune_assets(sys: &ProcessCap, repo: String, tag: String) -> Result[I
         let nm: String = list_get(names, i);
         i = i + 1;
         if nm == "" { continue; }
-        if pub_is_retired_asset(nm) || !pub_is_canonical_asset(nm) {
+        if pub_is_retired_asset(nm) || !pub_is_canonical_asset(nm) ||
+            (str_ends_with(nm, ".minisig") && nm != "SHA256SUMS.minisig") {
             println("  deleting legacy/retired asset " + nm);
             let dav: List[String] = ["release", "delete-asset", tag, nm, "-R", repo, "-y"];
             let _dr: Result[Int, String] = sys_exec_wait(sys, "gh", dav);
@@ -93,11 +94,18 @@ fn pub_upload_batch(sys: &ProcessCap, stage: String, repo: String, tag: String,
     uav = list_push(uav, "-R");
     uav = list_push(uav, repo);
     uav = list_push(uav, "--clobber");
-    let ur: Result[Int, String] = sys_exec_wait(sys, "gh", uav);
-    if ur.is_err() || ur.val != 0 {
-        return Err("upload failed for batch starting with " + list_get(batch, 0));
+    let mut ur: Result[Int, String] = Err("not run");
+    let mut attempt: Int = 0;
+    while attempt < 3 {
+        ur = sys_exec_wait(sys, "gh", uav);
+        if ur.is_ok() && ur.val == 0 { return Ok(list_len(batch)); }
+        attempt = attempt + 1;
+        if attempt < 3 {
+            println("  retry " + attempt.to_string() + "/3 for batch starting with " + list_get(batch, 0));
+            let _sl: Result[Int, String] = sys_exec_wait(sys, "sleep", ["3"]);
+        }
     }
-    return Ok(list_len(batch));
+    return Err("upload failed for batch starting with " + list_get(batch, 0));
 }
 
 pub fn pub_upload_all(fs_r: &FsReadCap, sys: &ProcessCap, stage: String, repo: String,
@@ -134,7 +142,7 @@ pub fn pub_upload_all(fs_r: &FsReadCap, sys: &ProcessCap, stage: String, repo: S
     while i < list_len(regular) {
         let mut batch: List[String] = list_new();
         let mut k: Int = 0;
-        while k < 16 && (i + k) < list_len(regular) {
+        while k < 4 && (i + k) < list_len(regular) {
             batch = list_push(batch, list_get(regular, i + k));
             k = k + 1;
         }
