@@ -91,6 +91,12 @@ fn tr_refuse_flags() -> Int {
         "tar absolute path refused", p);
     p = tr_expect(ib_check_tar_list("").is_err(),
         "empty tar listing refused", p);
+    p = tr_expect(ib_check_tar_list("-rw-r--r-- 0/0 6 2026-01-01 00:00 ../evil file\n").is_err(),
+        "tar traversal with space refused", p);
+    p = tr_expect(ib_check_tar_list("-rw-r--r-- 0/0 6 2026-01-01 00:00 /etc/passwd x\n").is_err(),
+        "tar abs path with space refused", p);
+    p = tr_expect(ib_check_tar_list("-rw-r--r-- 0/0 6 2026-01-01 00:00 ok dir/good file.oo\n").is_ok(),
+        "tar valid member with space accepted", p);
     p = tr_expect(!ins_minisign_verify_any(ins_minisign_pinned_keys(), "forged", "bad\n"),
         "forged minisign blob refused", p);
     p = tr_expect(ins_verify_sums_blob("deadbeef  foo\n", "").is_err(),
@@ -115,10 +121,10 @@ fn tr_refuse_os_probe() -> Int {
 
 pub fn main(_args: List[String]) -> Result[Int, String] {
     let p: Int = tr_refuse_paths() + tr_refuse_sha() + tr_refuse_flags() + tr_refuse_os_probe();
-    if p == 34 {
-        println("PASS: ooda-install refusal suite (34/34 assertions)");
+    if p == 37 {
+        println("PASS: ooda-install refusal suite (37/37 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/34 assertions)");
+    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/37 assertions)");
     return Ok(2);
 }

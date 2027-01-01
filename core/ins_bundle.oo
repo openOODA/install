@@ -18,15 +18,35 @@ pub fn ib_member_bad(m: String) -> Bool {
     return false;
 }
 
+fn ib_after_hdr(ln: String) -> String {
+    let n: Int = chars_len(ln);
+    let mut i: Int = 0;
+    let mut fld: Int = 0;
+    let mut in_sp: Bool = false;
+    while i < n {
+        let c: String = char_at(ln, i);
+        if c == " " {
+            if !in_sp {
+                fld = fld + 1;
+                in_sp = true;
+            }
+        } else {
+            if in_sp && fld >= 5 { return str_slice(ln, i, n); }
+            in_sp = false;
+        }
+        i = i + 1;
+    }
+    return "";
+}
+
 pub fn ib_tvzf_line_bad(raw_ln: String) -> Bool {
     let ln: String = str_trim(raw_ln);
     if ln == "" { return false; }
     let t: String = char_at(ln, 0);
     if t != "-" && t != "d" { return true; }
     if str_contains(ln, " -> ") { return true; }
-    let parts: List[String] = str_split(ln, " ");
-    if list_len(parts) == 0 { return true; }
-    let m: String = list_get(parts, list_len(parts) - 1);
+    let m: String = ib_after_hdr(ln);
+    if m == "" { return true; }
     return ib_member_bad(m);
 }
 
