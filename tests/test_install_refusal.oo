@@ -81,6 +81,10 @@ fn tr_refuse_flags() -> Int {
         "unknown --profile refused", p);
     p = tr_expect(ins_parse_args(["--profile"]).is_err(),
         "dangling --profile refused", p);
+    p = tr_expect(ins_parse_args(["--group", "bogus"]).is_err(),
+        "unknown --group refused", p);
+    p = tr_expect(ins_parse_args(["--group=@bogus"]).is_err(),
+        "unknown --group= refused", p);
     p = tr_expect(ib_check_tar_list("../etc/passwd\n").is_err(),
         "tar traversal .. refused", p);
     p = tr_expect(ib_check_tar_list("/etc/passwd\n").is_err(),
@@ -111,10 +115,10 @@ fn tr_refuse_os_probe() -> Int {
 
 pub fn main(_args: List[String]) -> Result[Int, String] {
     let p: Int = tr_refuse_paths() + tr_refuse_sha() + tr_refuse_flags() + tr_refuse_os_probe();
-    if p == 32 {
-        println("PASS: ooda-install refusal suite (32/32 assertions)");
+    if p == 34 {
+        println("PASS: ooda-install refusal suite (34/34 assertions)");
         return Ok(0);
     }
-    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/32 assertions)");
+    println("FAIL: ooda-install refusal suite (" + p.to_string() + "/34 assertions)");
     return Ok(2);
 }

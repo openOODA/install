@@ -107,7 +107,8 @@ pub fn pub_pack_tgz(fs_r: &FsReadCap, sys: &ProcessCap, home: String, dir: Strin
     return Ok(list_len(rels));
 }
 
-fn ps_stage_runtime(fs_r: &FsReadCap, fs_w: &FsWriteCap, repo: String, stage: String) -> Void {
+fn ps_stage_runtime(fs_r: &FsReadCap, fs_w: &FsWriteCap, repo: String, stage: String) -> Result[Int, String] {
+    let mut staged: Int = 0;
     let rdirs: List[String] = ["core/lib", "dist", "bin", "scripts/lib"];
     let mut d_i: Int = 0;
     while d_i < list_len(rdirs) {
@@ -121,7 +122,9 @@ fn ps_stage_runtime(fs_r: &FsReadCap, fs_w: &FsWriteCap, repo: String, stage: St
             ei = ei + 1;
             let dst_a: String = stage + "/" + fnm;
             if str_starts_with(fnm, "libooda-runtime-") && str_ends_with(fnm, ".a") && !path_exists(fs_r, dst_a) {
-                let _ca: Result[Int, String] = pub_copy_file(fs_r, fs_w, rd_p + "/" + fnm, dst_a);
+                let ca: Result[Int, String] = pub_copy_file(fs_r, fs_w, rd_p + "/" + fnm, dst_a);
+                if ca.is_err() { return Err(match ca { Ok(_) => "", Err(e) => e }); }
+                staged = staged + 1;
                 println("  staged " + fnm + " <- " + rd_p + "/" + fnm);
             }
         }
@@ -132,11 +135,14 @@ fn ps_stage_runtime(fs_r: &FsReadCap, fs_w: &FsWriteCap, repo: String, stage: St
         let rp: String = list_get(rt_cands, ri);
         ri = ri + 1;
         if path_exists(fs_r, rp) {
-            let _cr: Result[Int, String] = pub_copy_file(fs_r, fs_w, rp, stage + "/ooda-runtime-linux-x86_64");
+            let cr: Result[Int, String] = pub_copy_file(fs_r, fs_w, rp, stage + "/ooda-runtime-linux-x86_64");
+            if cr.is_err() { return Err(match cr { Ok(_) => "", Err(e) => e }); }
+            staged = staged + 1;
             println("  staged ooda-runtime-linux-x86_64 <- " + rp);
             break;
         }
     }
+    return Ok(staged);
 }
 
 pub fn pub_stage_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, root: String, home: String,
@@ -157,7 +163,8 @@ pub fn pub_stage_pkg(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, root
         let cpr: Result[Int, String] = pub_copy_file(fs_r, fs_w, rt_bin, stage + "/" + rt_asset);
         if cpr.is_err() { return Err(match cpr { Ok(_) => "", Err(e) => e }); }
         println("  staged " + rt_asset + " <- " + rt_bin);
-        ps_stage_runtime(fs_r, fs_w, repo, stage);
+        let sr: Result[Int, String] = ps_stage_runtime(fs_r, fs_w, repo, stage);
+        if sr.is_err() { return Err(match sr { Ok(_) => "", Err(e) => e }); }
         return Ok(rt_asset);
     }
     let ts: List[String] = pub_pkg_targets(fs_r, repo);
@@ -190,24 +197,26 @@ pub fn pub_stage_images(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, r
         else if path_exists(fs_r, iso_alt) { iso_alt } else { "" };
     if want_iso && iso_src != "" {
         let iso_out: String = stage + "/ooda-os-x86_64.iso";
-        let _ci: Result[Int, String] = pub_copy_file(fs_r, fs_w, iso_src, iso_out);
-        if path_exists(fs_r, iso_out) {
-            cnt = cnt + 1;
-            println("  staged ooda-os-x86_64.iso <- " + iso_src);
-        }
+        let ci_r: Result[Int, String] = pub_copy_file(fs_r, fs_w, iso_src, iso_out);
+        if ci_r.is_err() { return Err(match ci_r { Ok(_) => "", Err(e) => e }); }
+        cnt = cnt + 1;
+        println("  staged ooda-os-x86_64.iso <- " + iso_src);
     }
     let ooda_root: String = root + "/openOODA/openOODA";
     if ooda_fs_is_dir(fs_r, ooda_root) {
         let obin: String = ooda_root + "/bin/openooda";
         if path_exists(fs_r, obin) {
-            let _co: Result[Int, String] = pub_copy_file(fs_r, fs_w, obin, stage + "/openooda-linux-x86_64");
+            let co: Result[Int, String] = pub_copy_file(fs_r, fs_w, obin, stage + "/openooda-linux-x86_64");
+            if co.is_err() { return Err(match co { Ok(_) => "", Err(e) => e }); }
             cnt = cnt + 1;
         }
         let cdx: String = stage + "/codex-root";
         let csub: String = cdx + "/cards";
-        let _mk2: Result[Int, String] = sys_exec_wait(sys, "mkdir", list_push(list_push(list_new(), "-p"), csub));
+        let mk2: Result[Int, String] = sys_exec_wait(sys, "mkdir", list_push(list_push(list_new(), "-p"), csub));
+        if mk2.is_err() { return Err(match mk2 { Ok(_) => "", Err(e) => e }); }
         if path_exists(fs_r, ooda_root + "/AGENTS.md") {
-            let _ca: Result[Int, String] = pub_copy_file(fs_r, fs_w, ooda_root + "/AGENTS.md", cdx + "/AGENTS.md");
+            let ca: Result[Int, String] = pub_copy_file(fs_r, fs_w, ooda_root + "/AGENTS.md", cdx + "/AGENTS.md");
+            if ca.is_err() { return Err(match ca { Ok(_) => "", Err(e) => e }); }
         }
         let cards: List[String] = ooda_fs_read_dir(fs_r, ooda_root + "/cards");
         let mut ci: Int = 0;
@@ -215,22 +224,23 @@ pub fn pub_stage_images(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, r
             let cn: String = list_get(cards, ci);
             ci = ci + 1;
             if str_ends_with(cn, ".md") {
-                let _cc: Result[Int, String] = pub_copy_file(fs_r, fs_w, ooda_root + "/cards/" + cn, csub + "/" + cn);
+                let cc: Result[Int, String] = pub_copy_file(fs_r, fs_w, ooda_root + "/cards/" + cn, csub + "/" + cn);
+                if cc.is_err() { return Err(match cc { Ok(_) => "", Err(e) => e }); }
             }
         }
         let cdx_tgz: String = stage + "/openooda-codex-linux-x86_64.tar.gz";
-        let _pk: Result[Int, String] = pub_pack_tgz(fs_r, sys, home, cdx, cdx_tgz, false);
+        let pk: Result[Int, String] = pub_pack_tgz(fs_r, sys, home, cdx, cdx_tgz, false);
         let _rm2: Result[Int, String] = sys_exec_wait(sys, "rm", list_push(list_push(list_new(), "-rf"), cdx));
-        if path_exists(fs_r, cdx_tgz) {
-            cnt = cnt + 1;
-            println("  staged openooda-codex-linux-x86_64.tar.gz");
-        }
+        if pk.is_err() { return Err(match pk { Ok(_) => "", Err(e) => e }); }
+        cnt = cnt + 1;
+        println("  staged openooda-codex-linux-x86_64.tar.gz");
     }
     let cap_a: String = root + "/openOODA-private/ooda-runtime/core/sec/cap/cap_table.oot";
     let cap_b: String = home + "/cards/cap_table.oot";
     let cap_src: String = if path_exists(fs_r, cap_a) { cap_a } else if path_exists(fs_r, cap_b) { cap_b } else { "" };
     if cap_src != "" {
-        let _cp: Result[Int, String] = pub_copy_file(fs_r, fs_w, cap_src, stage + "/cap_table.oot");
+        let cp: Result[Int, String] = pub_copy_file(fs_r, fs_w, cap_src, stage + "/cap_table.oot");
+        if cp.is_err() { return Err(match cp { Ok(_) => "", Err(e) => e }); }
         cnt = cnt + 1;
     }
     return Ok(cnt);

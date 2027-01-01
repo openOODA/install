@@ -47,11 +47,13 @@ fn ia_parse_kv(args: List[String], i: Int, a: String, o0: InsOpts) -> Result[Int
         let vr: Result[String, String] = ia_take_val(args, i, "--group");
         if vr.is_err() { return Err(vr.err); }
         if !ins_clean_name(ia_strip_at(vr.val)) { return Err("invalid --group: " + vr.val); }
+        if !ins_valid_group(vr.val) { return Err("unknown --group: " + vr.val); }
         return Ok(1);
     }
     if str_starts_with(a, "--group=") {
         let raw: String = str_slice(a, 8, chars_len(a));
         if !ins_clean_name(ia_strip_at(raw)) { return Err("invalid --group: " + raw); }
+        if !ins_valid_group(raw) { return Err("unknown --group: " + raw); }
         return Ok(0);
     }
     if a == "--target" {

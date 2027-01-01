@@ -193,6 +193,7 @@ pub fn ins_run(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvC
     if pr.is_err() { return Err(pr.err); }
     let prefix: String = pr.val;
     let pkgs: List[String] = ins_resolve_pkgs_for(opts, tgt);
+    if list_len(pkgs) == 0 { return Err("no packages resolved"); }
     let hb: Result[String, String] = ins_hub_base_url(env);
     if hb.is_err() { return Err(hb.err); }
     let hub_base: String = hb.val;

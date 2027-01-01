@@ -117,6 +117,10 @@ pub fn ins_group_pkgs(grp: String) -> List[String] {
     return list_new();
 }
 
+pub fn ins_valid_group(grp: String) -> Bool {
+    return list_len(ins_group_pkgs(grp)) > 0;
+}
+
 pub fn ins_resolve_pkgs_for(opts: InsOpts, tgt: String) -> List[String] {
     let mut out: List[String] = list_new();
     let has_explicit: Bool = list_len(opts.pkgs) > 0 || list_len(opts.groups) > 0;
