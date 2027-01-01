@@ -54,10 +54,6 @@ jobs:
           with open(ask, "w", encoding="utf-8") as f:
               f.write("#!/bin/sh\nprintf '%s\\n' " + repr(tok) + "\n")
           os.chmod(ask, 0o700)
-          hdr = os.path.join(tmp, "auth.hdr")
-          with open(hdr, "w", encoding="utf-8") as f:
-              f.write(f"Authorization: token {tok}\n")
-          os.chmod(hdr, 0o600)
           key_data = os.environ.get("OO_MINISIGN_KEY_DATA", "")
           if key_data.strip():
               kp = os.path.join(tmp, "registry.key")
@@ -68,24 +64,25 @@ jobs:
 
           export GIT_ASKPASS="$tmp/askpass.sh"
           export GIT_TERMINAL_PROMPT=0
+          export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15"
+          HOST="${OO_SERVER_URL#https://}"
+          HOST="${HOST%%/*}"
           auth_url() {
-            printf '%s' "${OO_SERVER_URL/https:\/\//https:\/\/ubermetroid@}/$1"
+            printf '%s' "https://ubermetroid@${HOST}/$1"
           }
 
           mkdir -p "$tmp/Projects/openOODA" "$tmp/Projects/openOODA-private"
           git clone --quiet --depth 1 --branch master "$(auth_url openOODA/catalog.git)" "$tmp/Projects/openOODA/catalog"
           git clone --quiet --depth 1 --branch master "$(auth_url openOODA/install.git)" "$tmp/Projects/openOODA/install"
 
-          # Clone active packages listed in catalog/index and detect recent changes
+          # Clone active packages listed in catalog/index via SSH and detect recent changes
           hours="${OO_SINCE_HOURS:-24}"
-          changed=$(python3 - "$tmp" "$hours" <<'PY'
+          changed=$(python3 - "$tmp" "$hours" "$HOST" <<'PY'
           import os, subprocess, sys, time
 
-          tmp, hours_s = sys.argv[1], sys.argv[2]
+          tmp, hours_s, host = sys.argv[1], sys.argv[2], sys.argv[3]
           hours = int(hours_s) if hours_s.isdigit() else 24
           cutoff = 0 if hours == 0 else int(time.time()) - hours * 3600
-          srv = os.environ["OO_SERVER_URL"].rstrip("/")
-          authed = srv.replace("https://", "https://ubermetroid@", 1)
 
           idx_path = os.path.join(tmp, "Projects", "openOODA", "catalog", "index")
           pkgs = []
@@ -99,7 +96,7 @@ jobs:
           changed = []
           for pkg in pkgs:
               dest = os.path.join(tmp, "Projects", "openOODA-private", pkg)
-              url = f"{authed}/openOODA-private/{pkg}.git"
+              url = f"ssh://git@{host}:2222/openOODA-private/{pkg}.git"
               subprocess.check_call(["git", "clone", "--quiet", "--depth", "2", "--branch", "master", url, dest])
               ts = int(subprocess.check_output(["git", "-C", dest, "log", "-1", "--format=%ct"], text=True).strip())
               if cutoff == 0 or ts >= cutoff:
@@ -157,8 +154,8 @@ jobs:
           make verify && make test
           if [ -n "$(git status --porcelain)" ]; then
             git config user.name "ubermetroid"
-            git config user.email "ubermetroid@noreply.${OO_SERVER_URL#https://}"
+            git config user.email "ubermetroid@noreply.${HOST}"
             git add -A
             git commit -q -m "catalog: daily hub sync"
-            git push "$(auth_url openOODA/catalog.git)" master
+            git -c "http.${OO_SERVER_URL}/.extraheader=" push "$(auth_url openOODA/catalog.git)" master
           fi
