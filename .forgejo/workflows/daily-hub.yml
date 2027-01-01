@@ -112,7 +112,11 @@ jobs:
             exit 0
           fi
 
-          dry="${OO_DRY_RUN_INPUT:-true}"
+          if [ "${GITHUB_EVENT_NAME:-}" = "schedule" ]; then
+            dry="false"
+          else
+            dry="${OO_DRY_RUN_INPUT:-true}"
+          fi
           if [ "$dry" = "true" ]; then
             for pkg in $changed; do
               echo "=== [dry-run] make check: $pkg ==="
