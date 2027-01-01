@@ -1,0 +1,164 @@
+name: Daily openOODA Hub Build
+
+on:
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Detect changed packages and run checks without uploading or pushing
+        required: false
+        default: true
+        type: boolean
+      since_hours:
+        description: Lookback window in hours for changed repos (0 = all active packages)
+        required: false
+        default: "24"
+        type: string
+
+concurrency:
+  group: openooda-hub-publish
+  cancel-in-progress: false
+
+jobs:
+  daily-hub:
+    runs-on: ooda-linux
+    env:
+      OO_SERVER_URL: ${{ github.server_url }}
+      OO_DRY_RUN_INPUT: ${{ inputs.dry_run }}
+      OO_SINCE_HOURS: ${{ inputs.since_hours }}
+      FORGEJO_TOKEN: ${{ secrets.OO_FORGEJO_TOKEN }}
+      OO_MINISIGN_KEY_DATA: ${{ secrets.OO_MINISIGN_KEY }}
+    steps:
+      - name: Build changed openOODA-private packages and publish to install@hub
+        run: |
+          set -euo pipefail
+          set +o history
+          HISTFILE=/dev/null
+          umask 077
+
+          tmp=$(mktemp -d /tmp/daily-hub.XXXXXX)
+          cleanup() { rm -rf -- "$tmp"; }
+          trap cleanup EXIT
+
+          if [ -z "${FORGEJO_TOKEN:-}" ]; then
+            echo "ERR: OO_FORGEJO_TOKEN secret is empty" >&2
+            exit 1
+          fi
+
+          python3 - "$tmp" <<'PY'
+          import os, sys
+          tmp = sys.argv[1]
+          tok = os.environ["FORGEJO_TOKEN"]
+          ask = os.path.join(tmp, "askpass.sh")
+          with open(ask, "w", encoding="utf-8") as f:
+              f.write("#!/bin/sh\nprintf '%s\\n' " + repr(tok) + "\n")
+          os.chmod(ask, 0o700)
+          hdr = os.path.join(tmp, "auth.hdr")
+          with open(hdr, "w", encoding="utf-8") as f:
+              f.write(f"Authorization: token {tok}\n")
+          os.chmod(hdr, 0o600)
+          key_data = os.environ.get("OO_MINISIGN_KEY_DATA", "")
+          if key_data.strip():
+              kp = os.path.join(tmp, "registry.key")
+              with open(kp, "w", encoding="utf-8") as f:
+                  f.write(key_data if key_data.endswith("\n") else key_data + "\n")
+              os.chmod(kp, 0o600)
+          PY
+
+          export GIT_ASKPASS="$tmp/askpass.sh"
+          export GIT_TERMINAL_PROMPT=0
+          auth_url() {
+            printf '%s' "${OO_SERVER_URL/https:\/\//https:\/\/ubermetroid@}/$1"
+          }
+
+          mkdir -p "$tmp/Projects/openOODA" "$tmp/Projects/openOODA-private"
+          git clone --quiet --depth 1 --branch master "$(auth_url openOODA/catalog.git)" "$tmp/Projects/openOODA/catalog"
+          git clone --quiet --depth 1 --branch master "$(auth_url openOODA/install.git)" "$tmp/Projects/openOODA/install"
+
+          # Clone active packages listed in catalog/index and detect recent changes
+          hours="${OO_SINCE_HOURS:-24}"
+          changed=$(python3 - "$tmp" "$hours" <<'PY'
+          import os, subprocess, sys, time
+
+          tmp, hours_s = sys.argv[1], sys.argv[2]
+          hours = int(hours_s) if hours_s.isdigit() else 24
+          cutoff = 0 if hours == 0 else int(time.time()) - hours * 3600
+          srv = os.environ["OO_SERVER_URL"].rstrip("/")
+          authed = srv.replace("https://", "https://ubermetroid@", 1)
+
+          idx_path = os.path.join(tmp, "Projects", "openOODA", "catalog", "index")
+          pkgs = []
+          with open(idx_path, encoding="utf-8") as f:
+              for line in f:
+                  line = line.strip()
+                  if not line or line.startswith("#"):
+                      continue
+                  pkgs.append(line.split("|")[0])
+
+          changed = []
+          for pkg in pkgs:
+              dest = os.path.join(tmp, "Projects", "openOODA-private", pkg)
+              url = f"{authed}/openOODA-private/{pkg}.git"
+              subprocess.check_call(["git", "clone", "--quiet", "--depth", "2", "--branch", "master", url, dest])
+              ts = int(subprocess.check_output(["git", "-C", dest, "log", "-1", "--format=%ct"], text=True).strip())
+              if cutoff == 0 or ts >= cutoff:
+                  changed.append(pkg)
+
+          print(" ".join(changed))
+          PY
+          )
+
+          echo "Changed packages (since_hours=${hours}): ${changed:-<none>}"
+          if [ -z "$changed" ]; then
+            echo "No packages changed; nothing to build."
+            exit 0
+          fi
+
+          dry="${OO_DRY_RUN_INPUT:-true}"
+          if [ "$dry" = "true" ]; then
+            for pkg in $changed; do
+              echo "=== [dry-run] make check: $pkg ==="
+              (cd "$tmp/Projects/openOODA-private/$pkg" && make check)
+            done
+            echo "DRY_RUN_OK"
+            exit 0
+          fi
+
+          if [ ! -s "$tmp/registry.key" ]; then
+            echo "ERR: OO_MINISIGN_KEY secret is required for non-dry-run publish" >&2
+            exit 1
+          fi
+
+          for pkg in $changed; do
+            echo "=== build & verify: $pkg ==="
+            d="$tmp/Projects/openOODA-private/$pkg"
+            (cd "$d" && make verify && make test)
+            if grep -q '^build-openooda:' "$d/Makefile"; then
+              (cd "$d" && make build-openooda)
+            fi
+            if grep -q '^build-windows:' "$d/Makefile"; then
+              (cd "$d" && make build-windows)
+            fi
+          done
+
+          export OODA_POLYROOT="$tmp/Projects"
+          export OO_PROJECTS_ROOT="$tmp/Projects"
+          export OO_HUB_TARGET=forgejo
+          export OO_FORGEJO_BASE_URL="$OO_SERVER_URL"
+          export OO_DRY_RUN=0
+
+          cd "$tmp/Projects/openOODA/install"
+          make publish-bin
+          ./.ooda-cache/publish-hub $changed
+
+          cd "$tmp/Projects/openOODA/catalog"
+          make sync MINISIGN_KEY="$tmp/registry.key"
+          make verify && make test
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "ubermetroid"
+            git config user.email "ubermetroid@noreply.${OO_SERVER_URL#https://}"
+            git add -A
+            git commit -q -m "catalog: daily hub sync"
+            git push "$(auth_url openOODA/catalog.git)" master
+          fi
