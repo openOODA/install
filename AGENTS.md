@@ -20,3 +20,4 @@ the `publish-hub.sh` release publisher, the `pkg/` distro bridges (`apt/`,
    per-asset SHA-256 fail-closed, pre-flights `.tar.gz` entries against `..`
    and absolute paths, and wires `PATH` idempotently unless `--no-path`.
 3. **Build & Verify** — `make check build install-bin install-win64 test`.
+Git: Commit & push to the configured `origin` remote (SSH :2222); weekly Tue 06:00 HST sync mirrors to GitHub.
