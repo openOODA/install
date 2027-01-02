@@ -40,7 +40,8 @@ jobs:
           export OODA_RUNTIME_ROOT="${OODA_RUNTIME_ROOT:-$HOME/.openooda/bin}"
           export OODA_STANDARD_ROOT="${OODA_STANDARD_ROOT:-$HOME/.openooda/ooda-standard}"
 
-          tmp=$(mktemp -d /tmp/daily-hub.XXXXXX)
+          mkdir -p "$HOME/.cache"
+          tmp=$(mktemp -d "$HOME/.cache/daily-hub-XXXXXX")
           cleanup() { rm -rf -- "$tmp"; }
           trap cleanup EXIT
 
