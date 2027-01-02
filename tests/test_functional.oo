@@ -92,15 +92,28 @@ fn t_publish(fs: &FsReadCap) -> Int {
     p = t_expect(cb_ok, "CBOM .oot/.cosig and openooda installer canonical; container/realm retired", p);
     p = t_expect(pub_cbom_keys_ok("k.mldsa87.sk", "k.slh256f.sk", "k.mldsa87.pk", "k.slh256f.pk"),
         "pub_cbom_keys_ok accepts clean Cat-5 key paths", p);
+    let d_new: String = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let d_old: String = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    let d_keep: String = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+    let d_gone: String = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+    let fresh_m: List[String] = [d_new + "  ooda-compiler-linux-x86_64"];
+    let prev_m: String = d_old + "  ooda-compiler-linux-x86_64\n" +
+        d_keep + "  ooda-bridge-linux-x86_64\n" + d_gone + "  ooda-clock-linux-x86_64\n";
+    let live_m: String = "ooda-compiler-linux-x86_64\nooda-bridge-linux-x86_64\n";
+    let merged_m: String = ps_merge_lines(fresh_m, prev_m, live_m);
+    let m_ok: Bool = str_contains(merged_m, d_new + "  ooda-compiler-linux-x86_64") &&
+        str_contains(merged_m, d_keep + "  ooda-bridge-linux-x86_64") &&
+        !str_contains(merged_m, d_old) && !str_contains(merged_m, "ooda-clock-linux-x86_64");
+    p = t_expect(m_ok, "ps_merge_lines updates fresh, preserves live, drops stale", p);
     return p;
 }
 
 pub fn main(fs: &FsReadCap, _args: List[String]) -> Result[Int, String] {
     let p: Int = t_install(fs) + t_publish(fs);
-    if p == 14 {
-        println("PASS: functional suite (14/14 assertions)");
+    if p == 15 {
+        println("PASS: functional suite (15/15 assertions)");
         return Ok(0);
     }
-    println("FAIL: functional suite (" + p.to_string() + "/14 assertions)");
+    println("FAIL: functional suite (" + p.to_string() + "/15 assertions)");
     return Ok(2);
 }

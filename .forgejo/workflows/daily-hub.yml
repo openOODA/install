@@ -29,6 +29,9 @@ jobs:
       OO_SINCE_HOURS: ${{ inputs.since_hours }}
       FORGEJO_TOKEN: ${{ secrets.OO_FORGEJO_TOKEN }}
       OO_MINISIGN_KEY_DATA: ${{ secrets.OO_MINISIGN_KEY }}
+      OO_WIN_SIGN_PFX_B64: ${{ secrets.OO_WIN_SIGN_PFX_B64 }}
+      OO_WIN_SIGN_PASS: ${{ secrets.OO_WIN_SIGN_PASS }}
+      OO_WIN_TSA_URL: ${{ vars.OO_WIN_TSA_URL }}
     steps:
       - name: Build changed openOODA-private packages and publish to install@hub
         run: |
@@ -147,6 +150,45 @@ jobs:
               (cd "$d" && make build-windows)
             fi
           done
+
+          if [ -n "${OO_WIN_SIGN_PFX_B64:-}" ]; then
+            if ! command -v osslsigncode >/dev/null 2>&1; then
+              echo "ERR: OO_WIN_SIGN_PFX_B64 is set but osslsigncode is missing" >&2
+              exit 1
+            fi
+            if [ -z "${OO_WIN_SIGN_PASS:-}" ]; then
+              echo "ERR: OO_WIN_SIGN_PASS secret is required when OO_WIN_SIGN_PFX_B64 is set" >&2
+              exit 1
+            fi
+            python3 - "$tmp" <<'PY'
+          import base64, os, sys
+          tmp = sys.argv[1]
+          pfx_p = os.path.join(tmp, "win-sign.pfx")
+          pass_p = os.path.join(tmp, "win-sign.pass")
+          with open(pfx_p, "wb") as f:
+              f.write(base64.b64decode(os.environ["OO_WIN_SIGN_PFX_B64"]))
+          os.chmod(pfx_p, 0o600)
+          with open(pass_p, "w", encoding="utf-8") as f:
+              f.write(os.environ["OO_WIN_SIGN_PASS"])
+          os.chmod(pass_p, 0o600)
+          PY
+            tsa="${OO_WIN_TSA_URL:-http://timestamp.digicert.com}"
+            for pkg in $changed; do
+              d="$tmp/Projects/openOODA-private/$pkg/dist"
+              [ -d "$d" ] || continue
+              for f in "$d"/*-windows-x86_64.exe "$d"/*-windows-x86_64.scr; do
+                [ -f "$f" ] || continue
+                echo "=== authenticode sign: $(basename "$f") ==="
+                osslsigncode sign -pkcs12 "$tmp/win-sign.pfx" -readpass "$tmp/win-sign.pass" \
+                  -h sha256 -ts "$tsa" -in "$f" -out "${f}.signed"
+                osslsigncode verify -in "${f}.signed" >/dev/null
+                mv -f "${f}.signed" "$f"
+              done
+            done
+            rm -f "$tmp/win-sign.pfx" "$tmp/win-sign.pass"
+          else
+            echo "INFO: OO_WIN_SIGN_PFX_B64 unset — skipping PE Authenticode signing (minisign only)"
+          fi
 
           export OODA_POLYROOT="$tmp/Projects"
           export OO_PROJECTS_ROOT="$tmp/Projects"

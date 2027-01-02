@@ -10,6 +10,7 @@
 import "ooda-standard/sec/hash/sha256.oo";
 import "core/publish/pub_targets.oo";
 import "core/publish/pub_fs.oo";
+import "core/publish/pub_forgejo.oo";
 
 pub fn pub_is_archived_asset(name: String) -> Bool {
     let pfxs: List[String] = ["ooda-binary-", "ooda-build-", "ooda-format-",
@@ -85,7 +86,7 @@ fn ps_entry_name(ln: String) -> String {
     return str_slice(ln, i, n);
 }
 
-fn ps_merge_lines(fresh: List[String], prev: String, live: String) -> String {
+pub fn ps_merge_lines(fresh: List[String], prev: String, live: String) -> String {
     let mut fset: String = "\t";
     let mut rows: List[String] = list_new();
     let mut i: Int = 0;
@@ -187,17 +188,23 @@ pub fn pub_gen_sums(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: 
     }
     let mut merged: String = "";
     if !dry_run {
-        let prev_p: String = stage + "/.hub_SHA256SUMS.prev";
-        let d_av: List[String] = ["release", "download", tag, "-R", repo, "--pattern", "SHA256SUMS",
-            "--clobber", "-O", prev_p];
-        let dr: Result[Int, String] = sys_exec_wait(sys, "gh", d_av);
-        let vr: Result[String, String] = sys_exec(sys, "gh", "release", "view", tag, "-R", repo,
-            "--json", "assets", "-q", ".assets[].name");
-        if dr.is_ok() && dr.val == 0 && vr.is_ok() {
-            let pr: Result[String, String] = pfs_read_opt(fs_r, prev_p);
-            if pr.is_ok() { merged = ps_merge_lines(fresh, pr.val, vr.val); }
+        let tgt_r: Result[String, String] = pf_hub_target(env);
+        if tgt_r.is_ok() && tgt_r.val == "forgejo" {
+            let fb: Result[List[String], String] = pf_forgejo_baseline(fs_r, fs_w, sys, env, stage, tag);
+            if fb.is_ok() && list_len(fb.val) == 2 {
+                merged = ps_merge_lines(fresh, list_get(fb.val, 0), list_get(fb.val, 1));
+            }
+        } else {
+            let prev_p: String = stage + "/.hub_SHA256SUMS.prev";
+            let d_av: List[String] = ["release", "download", tag, "-R", repo, "--pattern", "SHA256SUMS", "--clobber", "-O", prev_p];
+            let dr: Result[Int, String] = sys_exec_wait(sys, "gh", d_av);
+            let vr: Result[String, String] = sys_exec(sys, "gh", "release", "view", tag, "-R", repo, "--json", "assets", "-q", ".assets[].name");
+            if dr.is_ok() && dr.val == 0 && vr.is_ok() {
+                let pr: Result[String, String] = pfs_read_opt(fs_r, prev_p);
+                if pr.is_ok() { merged = ps_merge_lines(fresh, pr.val, vr.val); }
+            }
+            let _: Result[String, String] = sys_exec(sys, "rm", "-f", prev_p);
         }
-        let _: Result[String, String] = sys_exec(sys, "rm", "-f", prev_p);
     }
     if merged == "" {
         i = 0;

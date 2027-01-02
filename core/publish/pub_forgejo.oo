@@ -11,6 +11,7 @@
 //   3. The release/upload driver lives in core/publish/pub_forgejo_up.oo (256-line page rule).
 
 import "ooda-standard/core/primitives/str_extra.oo";
+import "core/publish/pub_fs.oo";
 
 pub struct ForgejoCfg {
     base: String,
@@ -149,5 +150,61 @@ pub fn pf_first_id(el: String) -> Int {
     }
     if j == s0 { return 0; }
     return parse_int_digits(str_slice(el, s0, j));
+}
+
+pub fn pf_forgejo_baseline(fs_r: &FsReadCap, fs_w: &FsWriteCap, sys: &ProcessCap, env: &EnvCap,
+    stage: String, tag: String) -> Result[List[String], String] {
+    let cfg_r: Result[ForgejoCfg, String] = pf_forgejo_cfg(env);
+    if cfg_r.is_err() { return Err(cfg_r.err); }
+    let cfg: ForgejoCfg = cfg_r.val;
+    let auth_r: Result[String, String] = pf_write_auth(fs_w, stage, cfg.token);
+    if auth_r.is_err() { return Err(auth_r.err); }
+    let auth: String = auth_r.val;
+    let tag_p: String = stage + "/.fj-tag.json";
+    let live_p: String = stage + "/.fj-live.json";
+    let prev_p: String = stage + "/.fj-sums.prev";
+    let api: String = cfg.base + "/api/v1/repos/" + cfg.repo + "/releases";
+    let mut err: String = "";
+    let mut prev: String = "";
+    let mut live: String = "";
+    let tr: Result[String, String] = pf_http(sys, auth, "GET", api + "/tags/" + tag, tag_p, "", "");
+    let mut rel_id: Int = 0;
+    if tr.is_ok() && str_starts_with(tr.val, "2") {
+        let tb: Result[String, String] = pfs_read_text(fs_r, tag_p);
+        if tb.is_ok() { rel_id = pf_first_id(tb.val); }
+    }
+    if rel_id <= 0 { err = "cannot resolve forgejo release " + tag; }
+    if err == "" {
+        let ar: Result[String, String] = pf_http(sys, auth, "GET",
+            api + "/" + rel_id.to_string() + "/assets?limit=500", live_p, "", "");
+        if ar.is_ok() && str_starts_with(ar.val, "2") {
+            let ab: Result[String, String] = pfs_read_text(fs_r, live_p);
+            if ab.is_ok() {
+                let els: List[String] = pf_split_toplvl(ab.val);
+                let mut i: Int = 0;
+                while i < list_len(els) {
+                    let nm: String = pf_first_str(list_get(els, i), "name");
+                    if nm != "" { live = live + nm + "\n"; }
+                    i = i + 1;
+                }
+            }
+        }
+        if live == "" { err = "cannot list forgejo release assets"; }
+    }
+    if err == "" {
+        let dl_u: String = cfg.base + "/" + cfg.repo + "/releases/download/" + tag + "/SHA256SUMS";
+        let sr: Result[String, String] = pf_http(sys, auth, "GET", dl_u, prev_p, "", "");
+        if sr.is_ok() && str_starts_with(sr.val, "2") {
+            let pr: Result[String, String] = pfs_read_opt(fs_r, prev_p);
+            if pr.is_ok() { prev = pr.val; }
+        }
+        if prev == "" { err = "cannot download forgejo SHA256SUMS"; }
+    }
+    let _r1: Result[Void, String] = ooda_fs_remove_file(fs_w, auth);
+    let _r2: Result[Void, String] = ooda_fs_remove_file(fs_w, tag_p);
+    let _r3: Result[Void, String] = ooda_fs_remove_file(fs_w, live_p);
+    let _r4: Result[Void, String] = ooda_fs_remove_file(fs_w, prev_p);
+    if err != "" { return Err(err); }
+    return Ok([prev, live]);
 }
 
