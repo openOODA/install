@@ -36,6 +36,9 @@ jobs:
           set +o history
           HISTFILE=/dev/null
           umask 077
+          export OODA_COMPILER="${OODA_COMPILER:-$HOME/.openooda/bin/ooda-compiler}"
+          export OODA_RUNTIME_ROOT="${OODA_RUNTIME_ROOT:-$HOME/.openooda/bin}"
+          export OODA_STANDARD_ROOT="${OODA_STANDARD_ROOT:-$HOME/.openooda/ooda-standard}"
 
           tmp=$(mktemp -d /tmp/daily-hub.XXXXXX)
           cleanup() { rm -rf -- "$tmp"; }
