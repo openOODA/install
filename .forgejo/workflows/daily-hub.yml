@@ -2,7 +2,7 @@ name: Daily openOODA Hub Build
 
 on:
   schedule:
-    - cron: "0 16 * * *"
+    - cron: "0 13 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -13,7 +13,7 @@ on:
       since_hours:
         description: Lookback window in hours for changed repos (0 = all active packages)
         required: false
-        default: "24"
+        default: "26"
         type: string
 
 concurrency:
@@ -64,8 +64,9 @@ jobs:
 
           export GIT_ASKPASS="$tmp/askpass.sh"
           export GIT_TERMINAL_PROMPT=0
-          export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15"
-          HOST="${OO_SERVER_URL#https://}"
+          export GIT_SSH_COMMAND="ssh -F $HOME/.ssh/config -o BatchMode=yes -o ConnectTimeout=15"
+          BASE_URL="${OO_FORGEJO_BASE_URL:-$OO_SERVER_URL}"
+          HOST="${BASE_URL#https://}"
           HOST="${HOST%%/*}"
           auth_url() {
             printf '%s' "https://ubermetroid@${HOST}/$1"
@@ -76,7 +77,7 @@ jobs:
           git clone --quiet --depth 1 --branch master "$(auth_url openOODA/install.git)" "$tmp/Projects/openOODA/install"
 
           # Clone active packages listed in catalog/index via SSH and detect recent changes
-          hours="${OO_SINCE_HOURS:-24}"
+          hours="${OO_SINCE_HOURS:-26}"
           changed=$(python3 - "$tmp" "$hours" "$HOST" <<'PY'
           import os, subprocess, sys, time
 
@@ -146,7 +147,12 @@ jobs:
           export OODA_POLYROOT="$tmp/Projects"
           export OO_PROJECTS_ROOT="$tmp/Projects"
           export OO_HUB_TARGET=forgejo
-          export OO_FORGEJO_BASE_URL="$OO_SERVER_URL"
+          export OO_FORGEJO_BASE_URL="$BASE_URL"
+          export OO_MINISIGN_KEY="$tmp/registry.key"
+          export TMPDIR="$tmp"
+          export OODA_FS_READDIR="$HOME/.openooda:$tmp:/usr:/lib:/lib64"
+          export OODA_FS_WRITEDIR="$tmp"
+          export OODA_READDIR="$HOME/.openooda:$tmp:/usr:/lib:/lib64"
           export OO_DRY_RUN=0
 
           cd "$tmp/Projects/openOODA/install"
@@ -161,5 +167,5 @@ jobs:
             git config user.email "ubermetroid@noreply.${HOST}"
             git add -A
             git commit -q -m "catalog: daily hub sync"
-            git -c "http.${OO_SERVER_URL}/.extraheader=" push "$(auth_url openOODA/catalog.git)" master
+            git -c "http.${BASE_URL}/.extraheader=" push "$(auth_url openOODA/catalog.git)" master
           fi
